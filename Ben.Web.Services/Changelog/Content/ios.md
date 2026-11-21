@@ -48,6 +48,8 @@ it is hidden from everybody else, but still takes its number. No other sub-headi
   each with a picture, and shows them pinned in the room.
 - Person map draws a stick figure over anyone in view and outlines person-sized shapes the room's scan
   doesn't have, keeping a picture of each with the session's video.
+- Sizes and distances read in centimeters and meters. To read them in feet and inches instead, set
+  Sizes in Profile.
 
 ## 1.1.7 · 2026-10-24
 

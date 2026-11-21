@@ -211,7 +211,7 @@ struct CompareResultsView: View {
             } header: {
                 Text("Since \(EventClock.dayOnly(baseline.scannedUtc, nil, inMyTime: true))")
             } footer: {
-                Text("Kept in this session, with a picture of each change. Moves under 3 cm or 5° are the sensor, not the room, and are left out.")
+                Text("Kept in this session, with a picture of each change. Moves under \(LengthUnits.current.length(cm: 3)) or 5° are the sensor, not the room, and are left out.")
             }
             Section {
                 Button("See them in the room") {

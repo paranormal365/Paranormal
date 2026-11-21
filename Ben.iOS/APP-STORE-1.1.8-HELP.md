@@ -131,6 +131,13 @@ The comparison is kept in your session, not with the place. The session gets a *
 and a **Something changed** mark for each change. Tap **See them in the room** to see where each change is
 in the scan.
 
+### Sizes in centimeters or feet
+
+Sizes and distances read in centimeters and meters. To read them in feet and inches instead, open
+**Profile** and set **Sizes** to **Feet and inches**. This changes how the scan sizes, the person map's
+shapes and *What changed in* the room read on this phone. A size noted in a session keeps the units it
+was noted in.
+
 ### Walking through a scan
 
 **View the scan** puts you inside the room, at eye height. Drag on the room to look around, and use the
@@ -229,6 +236,8 @@ public places.
     *What changed in* the room appears, as after **Compare this room**.
 28. At a private home your group isn't working at, check that **Scan this room** is grayed out with the
     reason, before you walk the room.
+29. In **Profile**, set **Sizes** to **Feet and inches**. Compare a room again, and check that *What changed
+    in* the room and the person map's boxes read in feet and inches. Set it back if you like.
 
 ## When it's in
 

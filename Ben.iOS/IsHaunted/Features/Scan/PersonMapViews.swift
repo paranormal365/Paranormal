@@ -163,7 +163,7 @@ struct UnexplainedShapeLayer: View {
         .accessibilityIdentifier("person-map-shape")
     }
 
-    static func meters(_ value: Float) -> String { String(format: "%.1f m", value) }
+    static func meters(_ value: Float) -> String { LengthUnits.current.distance(meters: Double(value)) }
 }
 
 // MARK: - Playback

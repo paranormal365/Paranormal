@@ -39,8 +39,9 @@ iPhone Duo.
   - The person map could check shapes against the previous room's scan after changing rooms.
   - The no-LiDAR message said "This iPhone" on an iPad too.
   - Still unknown until tried on a phone: whether the session's video carries on through a scan (step 8 of
-    *Try it on your phone*). Sizes are shown in centimeters and meters; say if they should be feet and
-    inches.
+    *Try it on your phone*).
+  - **Sizes** in Profile: centimeters and meters (the default), or feet and inches. Ben chose this
+    11/21/2026. Only the words change; what's measured and sent to the site stays metric.
 
 ## 2. Before uploading: try it on your phone
 
@@ -70,7 +71,8 @@ If anything is wrong, tell Claude before uploading. A fix means a new build, 20.
 
    > Say which room you recorded in when you add a session to a place's public archive. On iPhone Pro and
    > iPad Pro, scan a room, compare it later to see what moved, and turn on the person map to outline anyone
-   > in view. Plus fixes to session playback and to finding the place you're at.
+   > in view. Sizes read in centimeters or feet, your choice. Plus fixes to session playback and to
+   > finding the place you're at.
 
 5. Select build **19**, then **Add for Review**.
 6. Add ` · ` and the date to the `## 1.1.8` heading in `Ben.Web.Services/Changelog/Content/ios.md`.
