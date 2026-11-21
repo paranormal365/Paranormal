@@ -32,8 +32,9 @@ final class ScanFlow {
         /// The room has a scan the person may not replace; the scan is still on the phone.
         case conflict(ScanCapture, ScanManifest.Retention, PlaceScanConflict)
         case done(PlaceScanUploadResult)
-        /// Kept on the phone: the server could not be reached, or the person chose to.
-        case kept(ScanCapture, String)
+        /// Kept on the phone: the server could not be reached. The retention is the person's choice,
+        /// so sending it again keeps what they chose (11/21/2026; it sent "Model and pictures" every time).
+        case kept(ScanCapture, ScanManifest.Retention, String)
         /// Comparing the room with the place's scan of it (phase 2): the scanner is open.
         case comparing(room: String, baseline: PlaceScanSummary)
         /// What the comparison found, written into the session.
@@ -200,7 +201,7 @@ final class ScanFlow {
             step = .conflict(capture, retention, conflict)
         case .failed(let error):
             if case .failed(nil) = error {
-                step = .kept(capture, "The server couldn't be reached. The scan is kept on this phone; send it again when you have a signal.")
+                step = .kept(capture, retention, "The server couldn't be reached. The scan is kept on this phone; send it again when you have a signal.")
             } else {
                 problem = error.message
                 step = .choosingRetention(capture)
@@ -210,13 +211,15 @@ final class ScanFlow {
 
     /// The person's answer to a 409: offer it, replace it when allowed, keep it, or let it go.
     func resolve(_ choice: String) async {
-        guard case .conflict(let capture, let retention, _) = step else { return }
+        guard case .conflict(let capture, let retention, let conflict) = step else { return }
         switch choice {
         case "offer": await send(capture, retention: retention, intent: .offer)
         case "replace": await send(capture, retention: retention, intent: .replace)
         case "compare":
-            // Kept on the phone with the session; comparing it against the room's scan reads it from here.
-            step = .kept(capture, "Kept on this phone as a comparison with the room's scan.")
+            // Compared with the room's scan now, as the choice says (11/21/2026). It only said "kept" and
+            // compared nothing, and the room stayed held for its twenty minutes.
+            await releaseHold()
+            await compared(capture, room: conflict.roomName, baseline: conflict.current)
         default:
             await discard(capture)
         }
@@ -224,20 +227,44 @@ final class ScanFlow {
 
     /// Lets a scan go without sending it.
     func discard(_ capture: ScanCapture) async {
-        if let holdId, let placeId {
-            await client.releaseHold(placeId: placeId, holdId: holdId)
-        }
-        holdId = nil
+        await releaseHold()
         scans.remove(capture.id)
         step = .idle
     }
 
-    /// A scan kept on the phone, sent again.
-    func sendAgain(_ capture: ScanCapture) async {
-        await send(capture, retention: .modelAndPictures)
+    /// Lets the room go for others, when this flow holds it.
+    private func releaseHold() async {
+        if let holdId, let placeId {
+            await client.releaseHold(placeId: placeId, holdId: holdId)
+        }
+        holdId = nil
     }
 
-    func finish() { step = .idle }
+    /// A scan kept on the phone, sent again with what the person chose to keep.
+    func sendAgain(_ capture: ScanCapture, retention: ScanManifest.Retention) async {
+        await send(capture, retention: retention)
+    }
+
+    /// Done with the sheet. A room still held for a scan that isn't going now is let go, so others don't see
+    /// it as being scanned for the rest of the twenty minutes (11/21/2026).
+    func finish() {
+        step = .idle
+        Task { await releaseHold() }
+    }
+
+    /// Scans of this place made on this phone and not sent yet: kept when there was no signal, or left when
+    /// the sheet was closed. Offered again from the scan card (11/21/2026); before, nothing listed them, so
+    /// "send it again when you have a signal" had nowhere to do it.
+    var waiting: [ScanCapture] {
+        guard let placeId else { return [] }
+        return scans.pending().filter { $0.placeId == placeId }
+    }
+
+    /// Picks a waiting scan back up, from what to keep.
+    func resume(_ capture: ScanCapture) {
+        problem = nil
+        step = .choosingRetention(capture)
+    }
 
     /// The room the scanner is open for, while it is.
     var scanningRoom: String? {
@@ -301,7 +328,7 @@ final class ScanFlow {
     /// as waiting), and an upload under way is not abandoned by a swipe.
     func dismissSending() {
         if case .uploading = step { return }
-        step = .idle
+        finish()
     }
 
     // MARK: Viewing and offers

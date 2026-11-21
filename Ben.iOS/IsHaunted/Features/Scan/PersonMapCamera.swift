@@ -147,6 +147,9 @@ final class PersonMapCamera {
             Task { await pipeline.watchShapes(against: baseline.mesh) }
             return
         }
+        // Stop checking against the last room's scan before anything else (11/21/2026): with no map to find
+        // this room by, or while it's being found, the previous room's shapes were still being compared.
+        Task { await pipeline.watchShapes(against: nil) }
         guard let map = baseline.worldMap, let configuration = Self.configuration(worldMap: map) else {
             shapes = .notFound("This room's scan has no map to find the room by, so only the figure is drawn.")
             return
