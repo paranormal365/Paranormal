@@ -1,4 +1,4 @@
-# App Store update: IsHaunted 1.1.8 (build 19)
+# App Store update: IsHaunted 1.1.8 (build 21)
 
 Started 11/21/2026 on branch `release/ios-1.1.8`, from `feature/session-rooms`. One app for iPhone, iPad and
 iPhone Duo.
@@ -6,7 +6,7 @@ iPhone Duo.
 | | |
 |---|---|
 | Version | **1.1.8** (`MARKETING_VERSION`) |
-| Build | **19** (`CURRENT_PROJECT_VERSION`). 1.1.7 was 18. |
+| Build | **21** (`CURRENT_PROJECT_VERSION`). Archived as 19; Xcode's upload renumbered it 21 (11/23/2026). 1.1.7 was 18. |
 | Replaces | 1.1.7 (18), released 10/24/2026 |
 | Server work first | **Deploy the website and web API with the session rooms first.** Before that, **Which room?** after publishing says it couldn't load. The LiDAR scans already work against the live site (PlaceScans was applied 10/29/2026). |
 | Screenshots | **Unchanged.** None of the store screenshots shows the screens that changed. |
@@ -82,5 +82,5 @@ If anything is wrong, tell Claude before uploading. A fix means a new build, 20.
    **Description:** the one in `APP-STORE.md`, with a new *On iPhone Pro and iPad Pro* section after
    *In the field*, and the archive's first line made true to what's shared (11/23/2026).
 
-5. Select build **19**, then **Add for Review**.
+5. Select build **21**, then **Add for Review**. Submitted 11/23/2026.
 6. Add ` · ` and the date to the `## 1.1.8` heading in `Ben.Web.Services/Changelog/Content/ios.md`.
