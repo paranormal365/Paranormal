@@ -74,5 +74,13 @@ If anything is wrong, tell Claude before uploading. A fix means a new build, 20.
    > in view. Sizes read in centimeters or feet, your choice. Plus fixes to session playback and to
    > finding the place you're at.
 
+   **Promotional text** (163 of 170; changes any time without a review):
+
+   > Scan a room with LiDAR, compare it later to see what moved, and turn on the person map to outline
+   > anyone in view. Then add each session to its place, room by room.
+
+   **Description:** the one in `APP-STORE.md`, with a new *On iPhone Pro and iPad Pro* section after
+   *In the field*, and the archive's first line made true to what's shared (11/23/2026).
+
 5. Select build **19**, then **Add for Review**.
 6. Add ` · ` and the date to the `## 1.1.8` heading in `Ben.Web.Services/Changelog/Content/ios.md`.
