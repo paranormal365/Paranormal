@@ -35,21 +35,34 @@ window.benChunkedUpload = (function () {
         if (input) input.value = "";
     }
 
-    async function putChunk(url, blob) {
+    /** One PUT, reporting the bytes of it sent so far. fetch cannot report upload progress. */
+    function put(url, blob, onProgress) {
+        return new Promise((resolve, reject) => {
+            const xhr = new XMLHttpRequest();
+            xhr.open("PUT", url);
+            xhr.upload.onprogress = e => onProgress(e.loaded);
+            xhr.onload = () => resolve({ ok: xhr.status >= 200 && xhr.status < 300, status: xhr.status, text: xhr.responseText });
+            xhr.onerror = () => reject(new Error("The connection dropped while sending."));
+            xhr.send(blob);
+        });
+    }
+
+    async function putChunk(url, blob, onProgress) {
         // A chunk that fails is retried in place; only after the retries are spent does the whole
         // file fail. Waits double each time — a Wi-Fi blip and a genuinely dead link behave
         // differently under that schedule.
         const delays = [1000, 3000, 7000];
         for (let attempt = 0; ; attempt++) {
             try {
-                const res = await fetch(url, { method: "PUT", body: blob });
+                const res = await put(url, blob, onProgress);
                 if (res.ok) return;
                 // 4xx is the server refusing, not the network failing — retrying cannot help.
                 if (res.status >= 400 && res.status < 500)
-                    throw Object.assign(new Error(await res.text() || `Rejected (${res.status})`), { fatal: true });
+                    throw Object.assign(new Error(res.text || `Rejected (${res.status})`), { fatal: true });
                 throw new Error(`Chunk failed (${res.status})`);
             } catch (err) {
                 if (err.fatal || attempt >= delays.length) throw err;
+                onProgress(0);
                 await new Promise(r => setTimeout(r, delays[attempt]));
             }
         }
@@ -76,15 +89,25 @@ window.benChunkedUpload = (function () {
             if (status.ok) (await status.json()).receivedChunks.forEach(i => have.add(i));
         } catch { /* no status is no resume — start from the beginning */ }
 
+        // Progress goes to the page as the bytes move, at most twice a second, so a large file
+        // never sits at 0% while its first chunk is on its way (Ben, 12/03/2026).
         let sent = 0;
+        let lastReport = 0;
+        const report = (bytes, force) => {
+            const now = Date.now();
+            if (!force && now - lastReport < 500) return;
+            lastReport = now;
+            dotNetRef.invokeMethodAsync("OnChunkProgress", fileIndex, bytes, file.size).catch(() => { });
+        };
         for (let i = 0; i < totalChunks; i++) {
             const start = i * chunkBytes;
             const end = Math.min(start + chunkBytes, file.size);
             if (!have.has(i)) {
-                await putChunk(`${base}/chunks/${i}?t=${ticket}`, file.slice(start, end));
+                await putChunk(`${base}/chunks/${i}?t=${ticket}`, file.slice(start, end),
+                               loaded => report(sent + loaded, false));
             }
             sent += end - start;
-            await dotNetRef.invokeMethodAsync("OnChunkProgress", fileIndex, sent, file.size);
+            report(sent, true);
         }
 
         const completed = await fetch(`${base}/complete?t=${ticket}`, { method: "POST" });

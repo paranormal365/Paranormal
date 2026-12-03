@@ -15,6 +15,10 @@ arrives until you delete it.
 
 From each row you can download, share, replace or delete the file.
 
+To add a file, tap **Upload New File**, choose the file and what kind it is, and tap **Upload**. While it
+sends, the page shows how much has gone, the total, the speed and about how long is left. Keep the page
+open until it says the file is done. A file can be up to 2 GB, within your account's storage.
+
 Audio files also have a player. Right-click one and choose **Open in editor** to open the editor,
 where you can mark regions, view a spectrogram, scan for EVPs, and save clips of what you find. See
 [Using the Audio Editor](/help/using-the-audio-editor).

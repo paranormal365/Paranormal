@@ -82,6 +82,10 @@
                                          role="progressbar"
                                          style="width: @(p.Total == 0 ? 0 : p.Sent * 100 / p.Total)%"></div>
                                 </div>
+                                @if (p.State == UploadState.Sending)
+                                {
+                                    <div class="small text-secondary mt-1" data-testid="upload-detail">@p.Detail(DateTime.UtcNow)</div>
+                                }
                                 @if (p.Error is not null)
                                 {
                                     <div class="small text-danger mt-1">@p.Error</div>
@@ -306,6 +310,13 @@
     // The picked files' FACTS live here; their bytes never enter the circuit. JavaScript holds
     // the File objects (chunked-upload.js) and this page holds names, sizes and progress.
     private const string FileInputId = "chunked-upload-input-7f31";
+    /// <summary>
+    /// How long the page waits for one file to finish sending. Blazor's own default is a minute,
+    /// so a 371 MB session failed at the one-minute mark with "A task was canceled" while the
+    /// browser was still sending (Ben, 12/03/2026). An hour covers 1 GB on a slow connection and
+    /// still ends an upload that has truly stopped.
+    /// </summary>
+    private static readonly TimeSpan UploadTimeout = TimeSpan.FromHours(1);
     private IReadOnlyList<PickedFile> _pickedFiles = [];
     private List<FileProgress> _progress = [];
     private DotNetObjectReference<UploadFiles>? _selfRef;
@@ -319,7 +330,25 @@
         public required string Name { get; init; }
         public long Total { get; init; }
         public long Sent { get; set; }
+        /// <summary>When its bytes started moving, for the speed and the time left.</summary>
+        public DateTime? StartedUtc { get; set; }
         public UploadState State { get; set; } = UploadState.Waiting;
+
+        /// <summary>"120.4 MB of 371.3 MB · 2.1 MB/s · about 3 min left".</summary>
+        public string Detail(DateTime now)
+        {
+            // The last step joins the pieces on the server, which takes a while for a big file.
+            if (Total > 0 && Sent >= Total) return $"All {FormatSize(Total)} sent. Finishing…";
+            var line = $"{FormatSize(Sent)} of {FormatSize(Total)}";
+            var seconds = StartedUtc is { } started ? (now - started).TotalSeconds : 0;
+            if (seconds < 2 || Sent == 0) return line;
+            var perSecond = Sent / seconds;
+            line += $" · {FormatSize((long)perSecond)}/s";
+            var left = TimeSpan.FromSeconds((Total - Sent) / perSecond);
+            return line + (left.TotalSeconds < 60 ? " · less than a minute left"
+                         : left.TotalMinutes < 90 ? $" · about {Math.Ceiling(left.TotalMinutes):0} min left"
+                         : $" · about {left.TotalHours:0.#} hours left");
+        }
         public string? Error { get; set; }
     }
 
@@ -476,6 +505,7 @@
                 var file = _pickedFiles[i];
                 var progress = _progress[i];
                 progress.State = UploadState.Sending;
+                progress.StartedUtc = DateTime.UtcNow;
                 StateHasChanged();
 
                 try
@@ -520,7 +550,7 @@
             // The classic multipart path, relayed browser-side. The nonce exists purely to bind
             // the ticket to this one upload gesture.
             var nonce = Guid.NewGuid();
-            return await JS.InvokeAsync<UploadFileRecord>("benChunkedUpload.uploadClassic", fileIndex, new
+            return await JS.InvokeAsync<UploadFileRecord>("benChunkedUpload.uploadClassic", UploadTimeout, fileIndex, new
             {
                 nonce,
                 ticket = UploadTickets.Protect(nonce, accessToken),
@@ -537,7 +567,7 @@
         if (session is null)
             throw new InvalidOperationException(error ?? "The upload could not be started. Please try again.");
 
-        return await JS.InvokeAsync<UploadFileRecord>("benChunkedUpload.uploadFile", _selfRef, fileIndex, new
+        return await JS.InvokeAsync<UploadFileRecord>("benChunkedUpload.uploadFile", UploadTimeout, _selfRef, fileIndex, new
         {
             id = session.Id,
             ticket = UploadTickets.Protect(session.Id, accessToken),

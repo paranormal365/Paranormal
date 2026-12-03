@@ -37,6 +37,7 @@ public sealed partial class FieldSessionUploadController
     [HttpPost("bundle")]
     [Consumes("multipart/form-data")]
     [DisableRequestSizeLimit]
+    [RequestFormLimits(MultipartBodyLengthLimit = Ben.Data.WebApi.Services.UploadLimitsReader.FormCeilingBytes)]
     public async Task<ActionResult<FieldSessionRecord>> SubmitBundle(
         IFormFile file, [FromForm] Guid deviceSessionId,
         [FromForm] Guid? investigationId,
@@ -51,6 +52,8 @@ public sealed partial class FieldSessionUploadController
         var userId = GetCurrentUserId();
         if (userId == Guid.Empty) return Unauthorized();
         if (file is null || file.Length == 0) return BadRequest("That session file is empty.");
+        if (file.Length > Services.UploadLimitsReader.OneRequestMaxBytes)
+            return BadRequest(TooBig("session", file.Length));
         if (deviceSessionId == Guid.Empty)
             return BadRequest("The session is missing its own identifier.");
 

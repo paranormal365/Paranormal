@@ -31,8 +31,11 @@ it is hidden from everybody else, but still takes its number. No other sub-headi
 1.0.0 holds everything up to going live, summarized rather than listed: the site was not yet open, and a
 day-by-day account of building it would say nothing to anyone using it now.
 
-## Unreleased
+## 2.23.0 · 2026-12-03
 
+- Uploading a large file in Upload Files no longer fails after a minute with "A task was canceled".
+  While it sends, it shows how much has gone, the total, the speed and about how long is left, and it
+  moves as the file goes instead of waiting at 0%.
 - You can say which room of a place a published field session was recorded in: pick one of the place's
   rooms or type one, from the session's page. My field sessions has a Room column that opens it.
 - A place's field archive shows each session's room, with a button for each room to see only its sessions,

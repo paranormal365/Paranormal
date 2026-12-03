@@ -275,6 +275,7 @@ public sealed class MyEquipmentController : BenControllerBase
     [HttpPost("{id:guid}/photos")]
     [Consumes("multipart/form-data")]
     [DisableRequestSizeLimit]
+    [RequestFormLimits(MultipartBodyLengthLimit = Ben.Data.WebApi.Services.UploadLimitsReader.FormCeilingBytes)]
     public async Task<ActionResult<EquipmentItemPhotoRecord>> AttachPhoto(
         Guid id, IFormFile file, CancellationToken ct)
     {

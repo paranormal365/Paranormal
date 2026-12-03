@@ -98,6 +98,7 @@ public sealed class EventEvidenceController : BenControllerBase
     [HttpPost]
     [Consumes("multipart/form-data")]
     [DisableRequestSizeLimit]
+    [RequestFormLimits(MultipartBodyLengthLimit = Ben.Data.WebApi.Services.UploadLimitsReader.FormCeilingBytes)]
     public async Task<ActionResult<EvidenceSubmissionRecord>> Submit(
         Guid eventId, [FromForm] string? note, IFormFile file, CancellationToken ct)
     {

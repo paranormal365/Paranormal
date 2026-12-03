@@ -14,7 +14,7 @@
     <!-- The canvas's version: the newest released heading of
          Ben.Web.Services/Changelog/Content/canvas.md. It changes only at release, in the same
          commit that turns "## Unreleased" into "## x.y.z" (ChangelogServiceTests). -->
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
 
