@@ -638,9 +638,15 @@ public sealed partial class FieldSessionUploadController : BenControllerBase
     /// <summary>
     /// Takes the session's <c>data.json</c> and creates (or updates) its record.
     /// </summary>
+    /// <summary>"That session is 1,240 MB; the largest that can be sent is 1,000 MB."</summary>
+    internal static string TooBig(string what, long bytes) =>
+        $"That {what} is {bytes / (1024 * 1024):N0} MB; the largest that can be sent is "
+        + $"{Services.UploadLimitsReader.OneRequestMaxBytes / (1024 * 1024):N0} MB.";
+
     [HttpPost("document")]
     [Consumes("multipart/form-data")]
     [DisableRequestSizeLimit]
+    [RequestFormLimits(MultipartBodyLengthLimit = Ben.Data.WebApi.Services.UploadLimitsReader.FormCeilingBytes)]
     public async Task<ActionResult<FieldSessionRecord>> SubmitDocument(
         IFormFile file, [FromForm] Guid deviceSessionId,
         [FromForm] Guid? investigationId,
@@ -862,6 +868,7 @@ public sealed partial class FieldSessionUploadController : BenControllerBase
     [HttpPost("{sessionId:guid}/files")]
     [Consumes("multipart/form-data")]
     [DisableRequestSizeLimit]
+    [RequestFormLimits(MultipartBodyLengthLimit = Ben.Data.WebApi.Services.UploadLimitsReader.FormCeilingBytes)]
     public async Task<ActionResult<FieldSessionFileRecord>> SubmitFile(
         Guid sessionId, IFormFile file,
         [FromForm] string relativePath, [FromForm] string? sha256, CancellationToken ct)
@@ -869,6 +876,8 @@ public sealed partial class FieldSessionUploadController : BenControllerBase
         var userId = GetCurrentUserId();
         if (userId == Guid.Empty) return Unauthorized();
         if (file is null || file.Length == 0) return BadRequest("That file is empty.");
+        if (file.Length > Services.UploadLimitsReader.OneRequestMaxBytes)
+            return BadRequest(TooBig("recording", file.Length));
 
         // The document's own path rules are a security boundary, not a style preference: an
         // importer must never be steered outside its own directory.

@@ -24,6 +24,19 @@ public sealed record UploadLimits(long MaxFileBytes, long ChunkMaxBytes);
 public static class UploadLimitsReader
 {
     public const long DefaultMaxFileBytes  = 2L * 1024 * 1024 * 1024;   // 2 GiB
+
+    /// <summary>
+    /// The largest file sent in one request (a form upload, such as a session bundle from the
+    /// phone): 1000 MB (Ben, 12/03/2026). ASP.NET's own form limit was 128 MB, which refused every
+    /// longer session. A chunked upload is not bound by it and can go to <see cref="DefaultMaxFileBytes"/>.
+    /// </summary>
+    public const long OneRequestMaxBytes   = 1000L * 1024 * 1024;
+    /// <summary>
+    /// The form reader's limit: <see cref="OneRequestMaxBytes"/> plus room for the form's other
+    /// fields, so a file at the limit reaches the action and a bigger one is refused there in a
+    /// sentence rather than by the framework.
+    /// </summary>
+    public const long FormCeilingBytes     = OneRequestMaxBytes + 16L * 1024 * 1024;
     public const long DefaultChunkMaxBytes = 64L * 1024 * 1024;         // 64 MiB
 
     public static async Task<UploadLimits> ReadAsync(BenDataContext db, CancellationToken ct = default)

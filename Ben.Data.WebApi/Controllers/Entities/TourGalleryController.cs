@@ -59,6 +59,7 @@ public sealed class TourGalleryController : OrgCmsControllerBase
     /// <summary>Adds one picture from the business's own camera.</summary>
     [HttpPost]
     [DisableRequestSizeLimit]
+    [RequestFormLimits(MultipartBodyLengthLimit = Ben.Data.WebApi.Services.UploadLimitsReader.FormCeilingBytes)]
     public async Task<ActionResult<TourImageRecord>> Upload(
         Guid orgId, Guid tourId, IFormFile file, [FromForm] string? caption, CancellationToken ct)
     {

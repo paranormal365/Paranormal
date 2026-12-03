@@ -238,6 +238,7 @@ public sealed class UploadFileController : BenControllerBase
     // (SiteSettingKeys.UploadMaxFileBytes) enforced below, where the refusal can be a sentence
     // that names the number instead of a bare 413.
     [DisableRequestSizeLimit]
+    [RequestFormLimits(MultipartBodyLengthLimit = Ben.Data.WebApi.Services.UploadLimitsReader.FormCeilingBytes)]
     public async Task<ActionResult<UploadFileRecord>> Upload(
         [FromForm] Guid uploadFileTypeId,
         [FromForm] Guid appUserId,
@@ -886,6 +887,7 @@ public sealed class UploadFileController : BenControllerBase
     // POST /api/upload-files/{id}/save-as-version — saves edited image bytes as a new UploadFile linked to original
     [HttpPost("{id:guid}/save-as-version")]
     [DisableRequestSizeLimit]
+    [RequestFormLimits(MultipartBodyLengthLimit = Ben.Data.WebApi.Services.UploadLimitsReader.FormCeilingBytes)]
     public async Task<ActionResult<UploadFileRecord>> SaveAsVersion(
         Guid id, IFormFile file, CancellationToken cancellationToken)
     {
@@ -950,6 +952,7 @@ public sealed class UploadFileController : BenControllerBase
     /// </summary>
     [HttpPost("{id:guid}/replace")]
     [DisableRequestSizeLimit]
+    [RequestFormLimits(MultipartBodyLengthLimit = Ben.Data.WebApi.Services.UploadLimitsReader.FormCeilingBytes)]
     public async Task<ActionResult<UploadFileRecord>> Replace(
         Guid id, IFormFile file, CancellationToken cancellationToken)
     {

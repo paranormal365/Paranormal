@@ -103,6 +103,7 @@ public sealed class EquipmentLoanHistoryController : BenControllerBase
     [HttpPost("api/equipment-checkouts/{checkoutId:guid}/photos")]
     [Consumes("multipart/form-data")]
     [DisableRequestSizeLimit]
+    [RequestFormLimits(MultipartBodyLengthLimit = Ben.Data.WebApi.Services.UploadLimitsReader.FormCeilingBytes)]
     public async Task<ActionResult<EquipmentCheckoutPhotoRecord>> AttachPhoto(
         Guid checkoutId, [FromQuery] EquipmentPhotoStage stage, IFormFile file,
         [FromQuery] string? caption, CancellationToken ct)

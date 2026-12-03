@@ -193,6 +193,7 @@ public sealed class VideoProjectController : BenControllerBase
     // Stores the rendered video as an UploadFile and links it to the project.
     [HttpPost("{id:guid}/publish")]
     [DisableRequestSizeLimit]
+    [RequestFormLimits(MultipartBodyLengthLimit = Ben.Data.WebApi.Services.UploadLimitsReader.FormCeilingBytes)]
     public async Task<ActionResult<VideoProjectRecord>> Publish(
         Guid id, IFormFile file, CancellationToken ct)
     {

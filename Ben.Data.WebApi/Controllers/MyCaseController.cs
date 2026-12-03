@@ -618,6 +618,7 @@ public sealed class MyCaseController : BenControllerBase
     [HttpPost("{caseId:guid}/occurrences/{entryId:guid}/files")]
     [Consumes("multipart/form-data")]
     [DisableRequestSizeLimit]
+    [RequestFormLimits(MultipartBodyLengthLimit = Ben.Data.WebApi.Services.UploadLimitsReader.FormCeilingBytes)]
     public async Task<ActionResult<OccurrenceFileItem>> AttachFile(
         Guid caseId, Guid entryId, IFormFile file, CancellationToken ct)
     {

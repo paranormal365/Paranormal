@@ -84,6 +84,7 @@ public sealed class CaseFileController : BenControllerBase
     [HttpPost]
     [Consumes("multipart/form-data")]
     [DisableRequestSizeLimit]
+    [RequestFormLimits(MultipartBodyLengthLimit = Ben.Data.WebApi.Services.UploadLimitsReader.FormCeilingBytes)]
     public async Task<ActionResult<CaseFileRecord>> Upload(
         Guid orgId, Guid caseId, [FromForm] string? description, IFormFile file, CancellationToken ct,
         [FromForm] string? origin = null)

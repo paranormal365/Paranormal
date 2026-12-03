@@ -68,6 +68,7 @@ public sealed class PlaceEvidenceController : BenControllerBase
     [HttpPost]
     [Consumes("multipart/form-data")]
     [DisableRequestSizeLimit]
+    [RequestFormLimits(MultipartBodyLengthLimit = Ben.Data.WebApi.Services.UploadLimitsReader.FormCeilingBytes)]
     public async Task<ActionResult<PlaceEvidenceAdded>> Add(
         Guid placeId, IFormFile file, [FromForm] string? caption, CancellationToken ct,
         [FromForm] PlaceMediaKind kind = PlaceMediaKind.Evidence)
