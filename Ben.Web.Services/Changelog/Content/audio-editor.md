@@ -30,7 +30,7 @@ it is hidden from everybody else, but still takes its number. No other sub-headi
 
 **Tracked from 10/14/2026.** 1.0.0 is the editor as it stood then, summarized.
 
-## Unreleased
+## 2.1.0 · 2026-12-03
 
 - Once enough candidates have been kept and dismissed, the site can learn how much each part of the
   score should count, so the sounds investigators keep rise toward the top. Scans already made keep

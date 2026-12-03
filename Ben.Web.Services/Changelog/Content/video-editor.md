@@ -30,7 +30,7 @@ it is hidden from everybody else, but still takes its number. No other sub-headi
 
 **Tracked from 10/14/2026.** 1.0.0 is the editor as it stood then, summarized.
 
-## Unreleased
+## 1.0.1 · 2026-12-03
 
 - The browser tab shows the IsHaunted icon.
 

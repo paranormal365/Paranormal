@@ -33,8 +33,12 @@ it is hidden from everybody else, but still takes its number. No other sub-headi
 This stream deliberately does not repeat the website's list. A change people meet as a page
 belongs there; this is for the part underneath.
 
-## Unreleased
+## 2.10.0 · 2026-12-03
 
+- A field session from the phone can be up to 1000 MB. Anything over 128 MB used to be refused,
+  so a long session with video never finished sending. The same limit was lifted on every other upload
+  that sends a file in one go: case files, case evidence, event and place photos, equipment photos,
+  tour galleries and published videos.
 - A field session can be put in a room of its place, picked or typed, by the person who sent it. A
   place's archive and a session's public summary carry the room.
 
