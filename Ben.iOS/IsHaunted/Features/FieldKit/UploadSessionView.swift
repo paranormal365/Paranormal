@@ -25,6 +25,9 @@ struct UploadSessionView: View {
     @State private var chosen: Set<UUID> = []
     @State private var progress: [UUID: FileState] = [:]
     @State private var busy = false
+    /// How far the session's file has got while it sends: the bar, and how much, how fast and how
+    /// long is left (Ben, 12/03/2026).
+    @State private var sendProgress: UploadProgress?
     @State private var finished = false
     @State private var errorMessage: String?
     @State private var offeringCleanup = false
@@ -404,6 +407,22 @@ struct UploadSessionView: View {
             .buttonStyle(.signalPrimary)
             .disabled(busy || overAllowance)
             .accessibilityIdentifier("send-session")
+
+            if let sendProgress {
+                VStack(alignment: .leading, spacing: 6) {
+                    ProgressView(value: sendProgress.fraction)
+                        .tint(Theme.ecto)
+                    TimelineView(.periodic(from: .now, by: 1)) { context in
+                        Text(sendProgress.words(at: context.date))
+                            .font(.caption).foregroundStyle(Theme.fog)
+                            .monospacedDigit()
+                    }
+                    Text("Keep IsHaunted open until it's sent.")
+                        .font(.caption2).foregroundStyle(Theme.fog)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("send-progress")
+            }
         } footer: {
             if let uploadedAt = summary?.uploadedAt {
                 Text("Last sent \(uploadedAt.readerFormatted(date: .abbreviated, time: .shortened)).")
@@ -712,6 +731,7 @@ struct UploadSessionView: View {
             // server works out the rest; one recorded at a tour date or event sends that.
             let toEvent = joinedTitle != nil && sendToEvent
             let launchId = toEvent ? summary?.fieldLaunchId : nil
+            sendProgress = UploadProgress(total: Int64((try? bundle.url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0))
             let result = await dependencies.fieldUpload.submitBundle(
                 at: bundle.url,
                 // Each part of a long session under its own id — see SessionWindow.uploadId.
@@ -724,7 +744,14 @@ struct UploadSessionView: View {
                 orgCalendarEventId: toEvent && launchId == nil ? summary?.orgCalendarEventId : nil,
                 hostedEventId: toEvent && launchId == nil ? summary?.hostedEventId : nil,
                 fieldLaunchId: launchId,
-                showWithResults: toEvent && showWithResults && summary?.hostedEventId != nil)
+                showWithResults: toEvent && showWithResults && summary?.hostedEventId != nil,
+                progress: { sent, total in
+                    Task { @MainActor in
+                        sendProgress?.sent = sent
+                        sendProgress?.total = total
+                    }
+                })
+            sendProgress = nil
 
             guard case .success(let server) = result else {
                 if case .failure(let error) = result { errorMessage = error.message }
@@ -754,6 +781,7 @@ struct UploadSessionView: View {
                 offeringCleanup = true
             }
         } catch {
+            sendProgress = nil
             errorMessage = error.localizedDescription
         }
     }

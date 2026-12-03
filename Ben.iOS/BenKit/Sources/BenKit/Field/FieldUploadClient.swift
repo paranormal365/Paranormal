@@ -97,7 +97,8 @@ public struct FieldUploadClient: Sendable {
                              orgCalendarEventId: UUID? = nil,
                              hostedEventId: UUID? = nil,
                              fieldLaunchId: UUID? = nil,
-                             showWithResults: Bool = false) async -> Result<ServerSession, FeedActionError> {
+                             showWithResults: Bool = false,
+                             progress: UploadProgressHandler? = nil) async -> Result<ServerSession, FeedActionError> {
         var parts: [MultipartBody.Part] = [
             .file("file", filename: url.lastPathComponent,
                   contentType: DeviceDataExporter.contentType, url: url),
@@ -122,7 +123,7 @@ public struct FieldUploadClient: Sendable {
 
         let endpoint = Endpoint(.post, "api/field-sessions/bundle",
                                 body: .multipart(MultipartBody(parts: parts)))
-        return result(of: await api.upload(endpoint, as: ServerSession.self))
+        return result(of: await api.upload(endpoint, as: ServerSession.self, progress: progress))
     }
 
     /// Fetches a session back as the one file it was sent as, so it can be played — or handed to
