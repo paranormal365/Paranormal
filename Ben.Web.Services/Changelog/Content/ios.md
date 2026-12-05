@@ -32,7 +32,7 @@ it is hidden from everybody else, but still takes its number. No other sub-headi
 - Sending a session shows a bar, how much has gone of how much, how fast, and about how long is left,
   then that the site is storing it. Before, there was only a spinner.
 
-## 1.1.8
+## 1.1.8 · 2026-12-04
 
 - After you add a session to a place's public archive, Which room? lets you tap one of the place's rooms
   or type one.
