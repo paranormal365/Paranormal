@@ -27,7 +27,7 @@ and ideas behind running the site, goes under a `### Administration` sub-heading
 after the lines everybody reads. Only SuperAdmins see those lines. A version with nothing else in
 it is hidden from everybody else, but still takes its number. No other sub-heading is read.
 
-## Unreleased
+## 1.1.8 · 2026-12-04
 
 - After you add a session to a place's public archive, Which room? lets you tap one of the place's rooms
   or type one.
@@ -48,6 +48,8 @@ it is hidden from everybody else, but still takes its number. No other sub-headi
   each with a picture, and shows them pinned in the room.
 - Person map draws a stick figure over anyone in view and outlines person-sized shapes the room's scan
   doesn't have, keeping a picture of each with the session's video.
+- Sizes and distances read in centimeters and meters. To read them in feet and inches instead, set
+  Sizes in Profile.
 
 ## 1.1.7 · 2026-10-24
 

@@ -10,6 +10,8 @@ struct SettingsHomeView: View {
     @State private var showRegister = false
     /// Events this person may run the door at. The row appears only when there is one — for most guests there never is.
     @State private var doorDuties: [MyHostedEventDuty] = []
+    /// Centimeters and meters, or feet and inches, for scan sizes. Ben's choice of default: metric.
+    @AppStorage(LengthUnits.storageKey) private var lengthUnits = LengthUnits.default.rawValue
 
     private var session: SessionStore { dependencies.session }
     /// The name people see, from the feed profile. Profile showed only an email, so the person
@@ -161,6 +163,16 @@ struct SettingsHomeView: View {
                     Text("Photos and recordings you've offered at public events — yours to keep, "
                        + "and to add to the archive of the place they were taken at.")
                 }
+            }
+
+            // Sizes in room scans and the person map (11/21/2026). Signed out too: it's this phone's.
+            Section {
+                Picker("Sizes", selection: $lengthUnits) {
+                    ForEach(LengthUnits.allCases) { Text($0.title).tag($0.rawValue) }
+                }
+                .accessibilityIdentifier("settings-length-units")
+            } footer: {
+                Text("How sizes and distances read when you scan or compare a room, and on the person map.")
             }
 
             // Which version this is, and whether a newer one is out (10/03/2026). Signed out too.

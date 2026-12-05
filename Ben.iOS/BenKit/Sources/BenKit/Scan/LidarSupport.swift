@@ -31,5 +31,5 @@ public enum LidarSupport {
     public static var isAvailable: Bool { simulated || hasScanner }
 
     /// What to say on a phone without the sensor, when anything is said at all.
-    public static let reason = "This iPhone has no LiDAR scanner. iPhone 12 Pro and later Pro models do."
+    public static let reason = "This device has no LiDAR scanner. iPhone 12 Pro and later Pro iPhones have one, and so do iPad Pro models from 2020 on."
 }

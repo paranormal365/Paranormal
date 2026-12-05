@@ -756,9 +756,7 @@ public actor FieldSessionEngine {
         return entry
     }
 
-    static func meters(_ value: Double) -> String {
-        value == value.rounded() ? "\(Int(value)) m" : String(format: "%.1f m", value)
-    }
+    static func meters(_ value: Double) -> String { LengthUnits.current.distance(meters: value) }
 
     /// A room compared with the place's scan of it (LiDAR plan, phase 2, spec 1.2): a
     /// `room_compared` reading carrying `scan` — which file, against which version, how many

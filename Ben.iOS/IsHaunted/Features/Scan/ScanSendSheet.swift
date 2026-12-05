@@ -22,8 +22,8 @@ struct ScanSendSheet: View {
                     ScanConflictSheet(flow: flow, conflict: conflict)
                 case .done(let result):
                     ScanResultView(flow: flow, result: result)
-                case .kept(let capture, let why):
-                    ScanKeptView(flow: flow, capture: capture, why: why)
+                case .kept(let capture, let retention, let why):
+                    ScanKeptView(flow: flow, capture: capture, retention: retention, why: why)
                 case .compared(let room, let result, let baseline):
                     CompareResultsView(flow: flow, room: room, result: result, baseline: baseline)
                 default:
@@ -197,17 +197,18 @@ struct ScanResultView: View {
     }
 }
 
-/// A scan kept on the phone — no signal, or kept as a comparison.
+/// A scan kept on the phone because the server couldn't be reached.
 struct ScanKeptView: View {
     let flow: ScanFlow
     let capture: ScanCapture
+    let retention: ScanManifest.Retention
     let why: String
 
     var body: some View {
         SignalForm {
             Section { Text(why).foregroundStyle(Theme.bone) }
             Section {
-                Button("Try sending it now") { Task { await flow.sendAgain(capture) } }
+                Button("Try sending it now") { Task { await flow.sendAgain(capture, retention: retention) } }
                 Button("Done") { flow.finish() }
                     .accessibilityIdentifier("scan-kept-done")
             }
