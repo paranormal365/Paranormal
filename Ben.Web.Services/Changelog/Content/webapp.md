@@ -31,6 +31,12 @@ it is hidden from everybody else, but still takes its number. No other sub-headi
 1.0.0 holds everything up to going live, summarized rather than listed: the site was not yet open, and a
 day-by-day account of building it would say nothing to anyone using it now.
 
+## 2.23.1 · 2026-12-05
+
+- The help for the IsHaunted app covers its newest screens: saying which room a session was in right
+  after publishing it, and, on iPhone Pro and iPad Pro, scanning a room, finding what moved, walking
+  through a scan, and the person map. It also says how to read sizes in feet and inches.
+
 ## 2.23.0 · 2026-12-03
 
 - Uploading a large file in Upload Files no longer fails after a minute with "A task was canceled".
