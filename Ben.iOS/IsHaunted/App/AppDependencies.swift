@@ -33,6 +33,9 @@ final class AppDependencies {
     let fieldLaunches: FieldLaunchActions
     /// Published sessions near a point or by a place's name, and their public copies.
     let publicArchive: PublicArchiveClient
+    /// Sessions on their way to the site, and how far each has got. Kept here rather than on the
+    /// send screen, which an iPhone Duo folding or opening rebuilds while the send carries on.
+    var sending: [UUID: UploadProgress] = [:]
 
     /// The guest's own copy of what they offered at somebody's public event (2026-08-31).
     let evidenceActions: EvidenceActions

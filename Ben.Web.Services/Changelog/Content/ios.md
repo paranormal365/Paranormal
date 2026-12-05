@@ -31,6 +31,11 @@ it is hidden from everybody else, but still takes its number. No other sub-headi
 
 - Sending a session shows a bar, how much has gone of how much, how fast, and about how long is left,
   then that the site is storing it. Before, there was only a spinner.
+- The send screen can't be swiped away while it's sending.
+- On iPhone Duo, folding or opening the phone while a session sends no longer loses track of it: open
+  the send screen again to see how far it has got, rather than being offered **Send** a second time.
+- On iPhone Duo, blacking out the screen during a session, and the bright screen for an event pass,
+  now work on whichever screen you're using, and the other one gets its brightness back.
 
 ## 1.1.8 · 2026-12-04
 
