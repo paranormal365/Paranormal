@@ -6,7 +6,7 @@ iPhone Duo.
 | | |
 |---|---|
 | Version | **1.1.9** (`MARKETING_VERSION`) |
-| Build | **22** (`CURRENT_PROJECT_VERSION`). 1.1.8 was 21. If Xcode's upload renumbers it, write the number here. |
+| Build | **22** (`CURRENT_PROJECT_VERSION`). Archived and uploaded as 22 on 12/05/2026, with no warnings. 1.1.8 was 21. |
 | Replaces | 1.1.8 (21), approved 12/04/2026 |
 | Server work first | **None.** The site's large-uploads fix has been live since 12/03/2026. The bar is worked out on the phone. |
 | Screenshots | **Unchanged.** The bar only shows while a session sends, and no store screenshot shows that. |
