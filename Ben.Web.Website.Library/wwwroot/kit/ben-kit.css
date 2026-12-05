@@ -167,6 +167,13 @@ label > .sa-icon,
     box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
 }
 
+/* The theme takes every list's bottom margin away, so a paragraph after a list sat flush against its
+   last item and read as part of it. Only the page's own lists: a list inside a list item stays tight. */
+.help-body > ol,
+.help-body > ul {
+    margin-bottom: 1rem;
+}
+
 /* Markdown has no <figcaption>, so a caption is the italic line an author puts under the image.
    Styling it as small and secondary is what stops it reading as body prose. */
 .help-body img + em,

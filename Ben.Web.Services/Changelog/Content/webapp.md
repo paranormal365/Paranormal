@@ -31,6 +31,10 @@ it is hidden from everybody else, but still takes its number. No other sub-headi
 1.0.0 holds everything up to going live, summarized rather than listed: the site was not yet open, and a
 day-by-day account of building it would say nothing to anyone using it now.
 
+## 2.23.2 · 2026-12-05
+
+- In the help, a paragraph that follows a list no longer runs straight on from the list's last item.
+
 ## 2.23.1 · 2026-12-05
 
 - The help for the IsHaunted app covers its newest screens: saying which room a session was in right
