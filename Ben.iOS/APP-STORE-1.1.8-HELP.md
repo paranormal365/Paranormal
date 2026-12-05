@@ -1,5 +1,9 @@
 # Help to add when IsHaunted 1.1.8 is live
 
+**Done 12/05/2026** (1.1.8 approved 12/04/2026). The sections below are in `the-mobile-apps.md`; *Sizes in
+centimeters or feet* went after *Walking through a scan*. No pictures yet: they need the simulator's stand-in
+room against a local API.
+
 Held back until the App Store has 1.1.8. People on 1.1.7 don't have these screens, and the help is read
 by everybody. Drafted 11/21/2026 from the code on `release/ios-1.1.8`, in the app's own words.
 

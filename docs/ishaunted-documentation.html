@@ -227,7 +227,7 @@ figcaption { color: var(--faint); font-size: 8.4pt; margin-top: .07in; }
     <h1>Everything <span class="accent-text">IsHaunted</span> does.</h1>
     <p class="lede">The complete product documentation — every screen, rule and safeguard, written for the people who use it.</p>
   </div>
-  <div class="facts"><div class="fact"><b>Documents</b><span>21</span></div><div class="fact"><b>Sections</b><span>6</span></div><div class="fact"><b>Updated</b><span>12/03/2026</span></div></div>
+  <div class="facts"><div class="fact"><b>Documents</b><span>21</span></div><div class="fact"><b>Sections</b><span>6</span></div><div class="fact"><b>Updated</b><span>12/05/2026</span></div></div>
   <div class="about"><b>About this document.</b> This is the in-product help, reproduced in full and unaltered — the same text the application serves to its users. It describes the software as built. It contains no business, market or financial information, and no usage figures.</div>
   <div class="foot"><span>ishaunted.com</span><span>Product documentation</span></div>
 </section>
@@ -1333,7 +1333,7 @@ once, with a button to save or send them — the site can't show them to you aga
 </tr>
 <tr>
 <td><strong>Paranormal Platform</strong></td>
-<td>Your phone as an instrument during an investigation, on the <strong>Paranormal</strong> tab — see below.</td>
+<td>Your phone as an instrument during an investigation, on the <strong>Paranormal</strong> tab — see below. On an iPhone Pro or iPad Pro, it can also scan a room and draw a figure over anyone the camera sees.</td>
 </tr>
 <tr>
 <td><strong>My evidence</strong></td>
@@ -1479,6 +1479,25 @@ or turned, motion isn't checked at all: when the phone moves, everything it sees
 the phone, not the room. It's on by default, and the app remembers if you turn it off.</p>
 <p>On the review screen, and in the website's player, the video is outlined and <em>Motion detected</em>
 appears for three seconds at each of those moments, and the photo taken then glows in the strip.</p>
+<h3>Person map</h3>
+<p>On an <strong>iPhone Pro or iPad Pro</strong> (iPhone 12 Pro and later Pro models), the viewfinder has a <strong>Person
+map</strong> switch under <strong>Watch for motion</strong>. Other phones don't have the depth sensor it needs, so the switch
+isn't there at all.</p>
+<p>With it on, the camera <strong>draws a stick figure over anyone it sees</strong>, and the figure is kept with the video.
+The video keeps recording the whole time. Turning the switch on or off ends one stretch of video and starts
+the next, and the app remembers your choice for your next session.</p>
+<p>If the room you're in has a scan (see <em>Scanning a room</em>, below), the person map also looks for <strong>anything
+person-sized that isn't in the scan</strong>. It outlines that shape with a dashed box, labeled with its size and
+how far away it is, for example <em>45 × 160 × 30 cm · 2.1 m</em>. A shape is never given a figure. It's only
+something that's there now and wasn't there when the room was scanned. First the phone has to recognize
+the room, so the switch says <em>Finding this room's scan. Look around slowly.</em> Then it says <em>Watching for
+shapes the room's scan doesn't have.</em> If the room isn't recognized, the figure is still drawn but shapes
+aren't checked.</p>
+<p>Each time a figure is in view, the session gets a <strong>Figure seen</strong> mark that says how long it was in view.
+Each shape gets an <strong>Unexplained shape</strong> mark. These marks are added when that stretch of video is saved.</p>
+<p>On the review screen, the figure is drawn over the video where it was seen. <strong>Show the figure</strong> turns the
+drawing off and on. <strong>Export with the figure drawn</strong> makes a copy of the video with the figure drawn into
+it. Then <strong>Share the copy</strong> sends it on.</p>
 <h3>If you put the app away</h3>
 <p>A session <strong>with sound on</strong> keeps going when you switch to another app, go to the home screen or
 lock the phone. The sound and every reading keep recording while the phone is in your pocket,
@@ -1503,6 +1522,74 @@ house is one tap per room instead of typing names again in the dark. You can sto
 any time; readings keep their position and just stop being tied to a room.</p>
 <p>Once the session is published to a public place's archive, you can also say which of the place's rooms
 the whole session was in. See <em>Which room it was in</em>, below.</p>
+<h3>Scanning a room</h3>
+<p>On an <strong>iPhone Pro or iPad Pro</strong>, the running session's screen has a scan panel under the room. You need
+to be signed in. Other phones and iPads don't have the sensor, so the panel isn't there.</p>
+<p>A room's scan belongs to <strong>the place</strong>, not to you, so a place has one scan of each room. Everyone who
+comes after you compares against that scan instead of scanning the room again.</p>
+<ol>
+<li>Tap <strong>Choose the place</strong>. On <em>Where is this?</em>, pick a place under <em>Near you</em>, or name one and tap
+   <strong>Use this place</strong>. You can only name a public place this way (a landmark, a business, a cemetery). A
+   home is scanned through the group working there.</li>
+<li>Say which room you're in (see <em>Saying which room you're in</em>). If you haven't, tap <strong>Choose the room</strong>.</li>
+<li>Tap <strong>Scan this room</strong>. Walk the room slowly, pointing at every wall, the floor and what's in the room.
+   The ring shows how much of the room has been found. Tap <strong>Done</strong> when you've covered it, or
+   <strong>Cancel</strong> to stop without keeping anything.</li>
+<li>On <em>Keep what?</em>, choose <strong>Model and pictures</strong> (the room and pictures of it, which show close up when
+   you walk through it) or <strong>Model only</strong> (the room's shape without the pictures, which is smaller).
+   Each choice shows its size. If your account doesn't have room, it says how much you need. You can
+   also <strong>Discard this scan</strong>.</li>
+<li>The scan is sent. Keep the app open until it's done. Then tap <strong>View the scan</strong> to walk through it.</li>
+</ol>
+<p>While you're scanning, nobody else can start scanning that room. They see <em>Dana is scanning this room</em>
+instead. If someone else's scan arrives first, the app asks what to do with yours: <strong>Keep it as a
+comparison</strong>, <strong>Offer it to replace the room's scan</strong>, or <strong>Discard it</strong>. If you're allowed to,
+<strong>Replace the room's scan</strong> is offered too.</p>
+<p><strong>When a room already has a scan</strong>, the panel says who scanned it and when, and offers <strong>Compare this
+room</strong> and <strong>View the scan</strong>. Whoever looks after the place's scans can replace a scan at any time, and so
+can the person who made it, while nobody else looks after that place. A year after a scan was made,
+anyone who can scan there can replace it. When you're allowed to, <strong>Scan it again, replacing this scan</strong>
+appears. When you're not, the panel says who decides and the date anyone can replace it. An offered
+scan goes only to whoever looks after the place's scans. When one is waiting, they see <em>1 new scan offered
+— decide</em>, where they can <strong>Look at it</strong>, then <strong>Accept — it becomes the room's scan</strong> or <strong>Decline</strong>.
+They can leave a note, and whoever made the scan reads it either way.</p>
+<p><strong>With no signal</strong>, the panel says the phone can't tell whether the room is already scanned. You can
+still scan it, and when it's sent it may become a comparison. A scan that couldn't be sent stays on the
+phone. Next time you're at the place, the scan panel shows <strong>Send your scan of</strong> the room. Tap it to
+choose what to keep and send it.</p>
+<p><strong>Keep it as a comparison</strong> compares your scan with the room's scan, as <strong>Compare this room</strong> does, and
+keeps what changed in your session. See <em>Finding what moved</em>, below.</p>
+<h3>Finding what moved</h3>
+<p>In a room that already has a scan, tap <strong>Compare this room</strong>. The phone first has to work out where it
+is in the old scan. Look around slowly, standing near where the first scan began. If the room isn't
+recognized within a minute, the app tells you to stand where the first scan began, with the lights as they
+were, and try again. Once it's recognized, walk the room as you would to scan it and tap <strong>Done</strong>.</p>
+<p><em>What changed in</em> the room lists each change in a sentence, for example <em>The chair moved 42 cm</em>, <em>The
+lamp is gone</em>, or <em>Something is new (30 × 20 × 15 cm)</em>, with a picture when there is one. Tap a change to
+hear it read aloud. Moves under 3 cm or 5° are left out, because those come from the sensor, not the
+room. Anything without a name is only listed if it's at least the size of a shoebox. If nothing moved, the
+app says so.</p>
+<p>The comparison is kept in your session, not with the place. The session gets a <strong>Room compared</strong> mark
+and a <strong>Something changed</strong> mark for each change. Tap <strong>See them in the room</strong> to see where each change is
+in the scan.</p>
+<h3>Walking through a scan</h3>
+<p><strong>View the scan</strong> puts you inside the room, at eye height. Drag on the room to look around, and use the
+round pad in the corner to walk. You stop at the walls.</p>
+<ul>
+<li><strong>Look around</strong> turns the view as you turn the phone.</li>
+<li><strong>Walk</strong> moves you through the scan as you walk around the room you're standing in, without going
+  through walls or furniture.</li>
+<li>Standing where a picture was taken shows it in the corner, marked <em>Close up, from the scan</em>. A scan
+  kept as <strong>Model only</strong> has no pictures.</li>
+<li>After a comparison, each change has a colored marker in the room: gold for moved, red for gone, blue for
+  new. Each change is also a button along the top. Tap one to turn and face it and hear it read aloud.</li>
+<li>If the place has more than one scanned room, <strong>Rooms</strong> switches between them.</li>
+</ul>
+<h3>Sizes in centimeters or feet</h3>
+<p>Sizes and distances read in centimeters and meters. To read them in feet and inches instead, open
+<strong>Profile</strong> and set <strong>Sizes</strong> to <strong>Feet and inches</strong>. This changes how the scan sizes, the person map's
+shapes and <em>What changed in</em> the room read on this phone. A size noted in a session keeps the units it
+was noted in.</p>
 <h3>Marking, and setting the level things get marked at</h3>
 <p><strong>Mark</strong> adds a marker at this exact second; <strong>Note</strong> adds one with a line of explanation. Under
 <em>Levels</em> you set the base and the <strong>report level</strong> — how far the field or the sound has to change
@@ -1807,6 +1894,8 @@ way in this field to tell those two apart.</p>
    same cave's name slightly differently would create two.</li>
 <li>Nothing nearby? Type the place's name, and it will still be checked against existing records
    before a new one is created.</li>
+<li>Once it's published, the app asks <strong>Which room?</strong> Tap one of the place's rooms, or type the
+   room's name and tap <strong>Save</strong>. You can skip this and add the room later on the website.</li>
 </ol>
 <h3>Which room it was in</h3>
 <p>A place's page lists each session with the room it was recorded in, and has a button for each room,
@@ -1817,7 +1906,7 @@ so you can read every night in Room 217 together. You choose the room from these
 <li><strong>Any other room</strong>, typed in. If you type the name of one of the place's rooms, the session goes
   in that room.</li>
 </ul>
-<p>To say which room, open <strong>My field sessions</strong> on the website. The <strong>Room</strong> column says <em>Say which</em>,
+<p>On the phone, the app asks right after you publish. To say which room, open <strong>My field sessions</strong> on the website. The <strong>Room</strong> column says <em>Say which</em>,
 or the room's name. Tap it to open the session, then choose a room, type one and tap <strong>Save</strong>, or tap
 <strong>No room</strong> to clear it.</p>
 <p>This is the room for the whole session. The room you tap while recording, described above, is
