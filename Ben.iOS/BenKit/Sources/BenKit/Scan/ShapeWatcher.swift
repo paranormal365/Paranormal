@@ -21,16 +21,10 @@ public struct ShapeSighting: Sendable, Equatable {
     /// The frame it was seen most completely in, with it outlined, when one was kept.
     public var picture: URL?
 
-    /// "45 × 160 × 30 cm".
-    public var words: String {
-        let cm = sizeCm.map { Int($0.rounded()) }
-        return "\(cm[0]) × \(cm[1]) × \(cm[2]) cm"
-    }
+    /// "45 × 160 × 30 cm", or in inches when the person chose feet and inches.
+    public var words: String { ShapeWatcher.words(sizeCm) }
 }
 
-private extension SIMD3 where Scalar == Float {
-    func map(_ transform: (Float) -> Int) -> [Int] { [transform(x), transform(y), transform(z)] }
-}
 
 /// The room's scan as the shape watcher tests against it: which 5 cm cells lie within 10 cm of
 /// its surfaces, and which columns of the room it looked into at all (LiDAR plan, phase 4).
@@ -255,7 +249,7 @@ public final class ShapeWatcher: @unchecked Sendable {
                                    center: (track.best.min + track.best.max) / 2, picture: track.picture))
     }
 
-    static func words(_ sizeCm: SIMD3<Float>) -> String {
-        "\(Int(sizeCm.x.rounded())) × \(Int(sizeCm.y.rounded())) × \(Int(sizeCm.z.rounded())) cm"
+    static func words(_ sizeCm: SIMD3<Float>, in units: LengthUnits = .current) -> String {
+        units.size(cm: [Double(sizeCm.x), Double(sizeCm.y), Double(sizeCm.z)])
     }
 }

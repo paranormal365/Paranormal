@@ -11,9 +11,9 @@ Bundle id `com.ishaunted.ios`, version 0.1.0 (build 1), iPhone and iPad, iOS 18.
 
 **Subtitle (30 char max):** `The Paranormal Platform` *(23)*
 
-**Promotional text (170 max):**
-> Run an investigation from your pocket. Record a field session with the sensors you already
-> carry, capture what happens as it happens, and file it straight onto the case.
+**Promotional text (170 max):** *(from 1.1.8, 11/23/2026)*
+> Scan a room with LiDAR, compare it later to see what moved, and turn on the person map to outline
+> anyone in view. Then add each session to its place, room by room.
 
 **Description:**
 
@@ -31,6 +31,11 @@ Bundle id `com.ishaunted.ios`, version 0.1.0 (build 1), iPhone and iPad, iOS 18.
 > • Sentry mode — leave the phone watching a room and have it flag what changed
 > • Replay a finished session as a timeline
 >
+> **On iPhone Pro and iPad Pro**
+> • Scan a room with LiDAR and walk through the 3D model
+> • Compare a room later to see what moved, went missing or appeared
+> • Person map: a figure drawn over anyone in view, and anything person-sized that wasn't there before
+>
 > **Back at the case**
 > • Upload a session to your group and attach it to the case it belongs to
 > • Case files, reports, timelines and messages
@@ -43,7 +48,8 @@ Bundle id `com.ishaunted.ios`, version 0.1.0 (build 1), iPhone and iPad, iOS 18.
 > • Add it to the public archive of the place it was taken at
 >
 > **The archive**
-> • Publish your readings to a location's public record
+> • Publish your readings, and the photos, video and audio you chose to send, to a location's
+>   public record, and say which room you recorded in
 > • See every session anybody has recorded there — one person's readings are an anecdote,
 >   eleven people's are evidence, or a demonstrated absence of it
 >

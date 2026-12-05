@@ -39,24 +39,27 @@ public struct ScanChange: Codable, Sendable, Equatable {
     }
 
     /// In words, for the timeline and for reading aloud: "The chair moved 42 cm."
-    public var sentence: String {
+    public var sentence: String { sentence(in: .current) }
+
+    /// The sentence with sizes in the given units.
+    public func sentence(in units: LengthUnits) -> String {
         let thing = object == "unclassified" ? "Something" : "The \(object)"
         switch kind {
         case .moved:
             var parts: [String] = []
-            if let d = distanceCm, d >= 1 { parts.append("moved \(Int(d.rounded())) cm") }
+            if let d = distanceCm, d >= 1 { parts.append("moved \(units.length(cm: d))") }
             if let r = rotationDeg, abs(r) >= 1 { parts.append("turned \(Int(abs(r).rounded()))°") }
             return "\(thing) \(parts.isEmpty ? "moved" : parts.joined(separator: " and "))."
         case .missing:
-            return object == "unclassified" ? "Something is gone\(Self.size(sizeCm))." : "\(thing) is gone."
+            return object == "unclassified" ? "Something is gone\(Self.size(sizeCm, units))." : "\(thing) is gone."
         case .new:
-            return object == "unclassified" ? "Something is new\(Self.size(sizeCm))." : "\(thing) is new."
+            return object == "unclassified" ? "Something is new\(Self.size(sizeCm, units))." : "\(thing) is new."
         }
     }
 
-    private static func size(_ cm: [Double]?) -> String {
+    private static func size(_ cm: [Double]?, _ units: LengthUnits) -> String {
         guard let cm, cm.count == 3 else { return "" }
-        return " (\(cm.map { String(Int($0.rounded())) }.joined(separator: " × ")) cm)"
+        return " (\(units.size(cm: cm)))"
     }
 }
 

@@ -31,6 +31,14 @@ struct ScanRoomButton: View {
 
     @ViewBuilder
     private var content: some View {
+        // Scans of this place not sent yet (11/21/2026): kept without a signal, or left when the sheet closed.
+        if let first = flow.waiting.first {
+            Button(flow.waiting.count == 1
+                   ? "Send your scan of \(first.room)"
+                   : "Send your scans: \(flow.waiting.count) waiting") { flow.resume(first) }
+                .buttonStyle(.signalSecondary)
+                .accessibilityIdentifier("scan-waiting")
+        }
         if flow.placeId == nil {
             header("Scan rooms here", "A room's scan belongs to its place, so say which place this is first.")
             Button("Choose the place") { flow.choosePlace() }
@@ -81,6 +89,14 @@ struct ScanRoomButton: View {
                 .buttonStyle(.signalSecondary)
                 .disabled(true)
                 .accessibilityIdentifier("scan-room-held")
+        } else if flow.rooms?.mayScan == false || known?.canScan == false {
+            // The site's own answer, before anybody walks the room (11/21/2026): it was only given after
+            // tapping, at a home the person may not scan.
+            header("Scan this room", flow.rooms?.whyCannotScan ?? "Your account can't scan this room.")
+            Button("Scan this room") {}
+                .buttonStyle(.signalSecondary)
+                .disabled(true)
+                .accessibilityIdentifier("scan-room-refused")
         } else {
             header("Scan this room",
                    flow.isOffline
