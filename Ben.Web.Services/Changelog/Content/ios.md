@@ -27,6 +27,11 @@ and ideas behind running the site, goes under a `### Administration` sub-heading
 after the lines everybody reads. Only SuperAdmins see those lines. A version with nothing else in
 it is hidden from everybody else, but still takes its number. No other sub-heading is read.
 
+## Unreleased
+
+- With the person map on, the size and distance over a shape near the right-hand edge of the picture are
+  no longer cut off.
+
 ## 1.1.8 · 2026-12-04
 
 - After you add a session to a place's public archive, Which room? lets you tap one of the place's rooms

@@ -141,6 +141,8 @@ struct FigureOverlayLayer: View {
 struct UnexplainedShapeLayer: View {
     let shape: PersonMapPipeline.Overlay.Shape
     let screen: PictureOnScreen
+    /// The label's own width, so a shape near the right edge keeps its whole label in view.
+    @State private var labelWidth: CGFloat = 0
 
     var body: some View {
         let a = screen.point(SIMD2(Float(shape.rect.minX), Float(shape.rect.minY)))
@@ -156,7 +158,12 @@ struct UnexplainedShapeLayer: View {
                 .padding(.horizontal, 5).padding(.vertical, 2)
                 .background(.black.opacity(0.6), in: Capsule())
                 .foregroundStyle(Theme.warning)
-                .offset(x: rect.minX, y: max(0, rect.minY - 20))
+                .fixedSize()
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { labelWidth = $0 }
+                // Over the box's left edge, unless that would run it off the right of the picture
+                // (12/06/2026: a shape by the right edge read "50 × 145 × 5 cm · 2.").
+                .offset(x: max(0, min(rect.minX, CGFloat(screen.viewWidth) - labelWidth)),
+                        y: max(0, rect.minY - 20))
         }
         .accessibilityElement()
         .accessibilityLabel("Something \(shape.words), \(Self.meters(shape.distanceM)) away, that isn't in the room's scan")
