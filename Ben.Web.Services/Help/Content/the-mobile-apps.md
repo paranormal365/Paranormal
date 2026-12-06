@@ -557,6 +557,10 @@ server replaces its copy instead of making a second one, and a file that arrives
 rather than quietly accepted. On the website, the session appears as that one file, not as a pile of
 separate uploads.
 
+While it sends, a bar under **Send** shows how much has gone of how much, how fast, and about how long is
+left, then that the site is storing it. Keep IsHaunted open until it's sent. On iPhone Duo, folding or
+opening the phone closes the send screen but not the send: open it again to see how far it has got.
+
 Who can send a recording to an investigation: anyone who was **on** it, any active **member of the
 group** running it, and — when the investigation or its case is **public** — anyone at all. An open
 investigation is an invitation, and a dozen visitors with phones is a big part of the value of

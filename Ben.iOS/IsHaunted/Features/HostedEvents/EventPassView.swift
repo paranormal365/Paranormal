@@ -25,7 +25,7 @@ struct EventPassView: View {
     @State private var noPass: String?
     @State private var failure: String?
     @State private var loading = true
-    @State private var brightnessBefore: CGFloat?
+    @State private var brightness = ScreenBrightness()
 
     var body: some View {
         ScrollView {
@@ -62,6 +62,7 @@ struct EventPassView: View {
             }
             await load()
         }
+        .background(WindowScreenReader { brightness.moved(to: $0) })
         .onAppear(perform: brighten)
         .onDisappear(perform: restoreBrightness)
         // The phone locked in the queue, or the app put away with the pass still up: the brightness
@@ -187,20 +188,12 @@ struct EventPassView: View {
         return UIImage(cgImage: cgImage)
     }
 
-    private var screen: UIScreen? {
-        UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first?.screen
-    }
-
     private func brighten() {
-        guard let screen, brightnessBefore == nil else { return }
-        brightnessBefore = screen.brightness
-        screen.brightness = 1
+        brightness.hold(at: 1)
     }
 
     private func restoreBrightness() {
-        guard let screen, let before = brightnessBefore else { return }
-        screen.brightness = before
-        brightnessBefore = nil
+        brightness.release()
     }
 }
 

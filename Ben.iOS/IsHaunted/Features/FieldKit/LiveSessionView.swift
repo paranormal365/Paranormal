@@ -34,7 +34,9 @@ struct LiveSessionView: View {
     /// Why Start refused, shown on the bar. Nil while nothing has refused.
     @State private var startProblem: String?
     @State private var showingEVP = false
-    @State private var brightnessBeforeBlackout: CGFloat?
+    /// The screen's own brightness while blacked out, given back after; it follows the app from
+    /// one screen of an iPhone Duo to the other.
+    @State private var brightness = ScreenBrightness()
     @State private var showingLocationExplainer = false
     /// Whether this person has already been told what location is for. Somebody who said
     /// "Record without it" was asked again at the start of every session afterwards, because
@@ -120,6 +122,7 @@ struct LiveSessionView: View {
                 BlackoutOverlay(session: active) { blackout = false }
             }
             .fullScreenCover(isPresented: $showingEVP) { evpSheet }
+            .background(WindowScreenReader { brightness.moved(to: $0) })
             .onChange(of: blackout) { _, isDark in applyBlackout(isDark) }
             .onChange(of: store.active?.channels) { _, channels in
                 if channels?.contains(.video) == true {
@@ -401,16 +404,10 @@ struct LiveSessionView: View {
     /// somebody's phone at zero after a session would look like a dead device.
     private func applyBlackout(_ isDark: Bool) {
         if isDark {
-            if brightnessBeforeBlackout == nil {
-                brightnessBeforeBlackout = UIScreen.main.brightness
-            }
-            UIScreen.main.brightness = 0
+            brightness.hold(at: 0)
             UIApplication.shared.isIdleTimerDisabled = true
         } else {
-            if let previous = brightnessBeforeBlackout {
-                UIScreen.main.brightness = previous
-                brightnessBeforeBlackout = nil
-            }
+            brightness.release()
             UIApplication.shared.isIdleTimerDisabled = active?.isArmed == true
         }
     }
