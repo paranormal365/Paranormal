@@ -1,5 +1,7 @@
 # Help to add when IsHaunted 1.1.9 is live
 
+**Done 12/06/2026:** 1.1.9 approved and released; the paragraph below is in the-mobile-apps.md.
+
 Held back until the App Store has 1.1.9. People on 1.1.8 see only a spinner while a session sends, and the
 help is read by everybody. Drafted 12/05/2026 from the code on `release/ios-1.1.9`, in the app's own words.
 

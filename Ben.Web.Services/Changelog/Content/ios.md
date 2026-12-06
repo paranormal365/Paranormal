@@ -27,7 +27,7 @@ and ideas behind running the site, goes under a `### Administration` sub-heading
 after the lines everybody reads. Only SuperAdmins see those lines. A version with nothing else in
 it is hidden from everybody else, but still takes its number. No other sub-heading is read.
 
-## 1.1.9
+## 1.1.9 · 2026-12-06
 
 - Sending a session shows a bar, how much has gone of how much, how fast, and about how long is left,
   then that the site is storing it. Before, there was only a spinner.

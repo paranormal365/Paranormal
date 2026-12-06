@@ -73,6 +73,6 @@ If anything is wrong, tell Claude before uploading. A fix means a new build, 23.
 
    **Description:** unchanged.
 
-5. Select build **22**, then **Add for Review**. Submitted 12/05/2026.
+5. Select build **22**, then **Add for Review**. Submitted 12/05/2026. Approved and released 12/06/2026.
 6. When Apple approves it, add ` · ` and the date to the `## 1.1.9` heading in
    `Ben.Web.Services/Changelog/Content/ios.md`, then put in the help from `APP-STORE-1.1.9-HELP.md`.
