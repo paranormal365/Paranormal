@@ -331,6 +331,14 @@
     font-size: .875rem;
 }
 
+/* The template gives .form-control-sm a min-height (1.6em + .75rem + borders, ~35px) and
+   .form-select-sm none, so a small select stood ~4px shorter than the small box beside it, and a row
+   lined up at the bottom put their labels at different heights (Ben, 12/06/2026, Share this
+   session). The same floor for both. */
+.form-select-sm {
+    min-height: calc(1.6em + .75rem + calc(var(--bs-border-width) * 2));
+}
+
 /* The hero's search pair reads as one control, so keep them identical there too. */
 .home-hero__search-input { font-size: .9375rem; }
 
