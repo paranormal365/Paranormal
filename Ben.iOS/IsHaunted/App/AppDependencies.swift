@@ -59,7 +59,9 @@ final class AppDependencies {
         self.environmentBox = box
         self.environment = box.value
 
-        let transport = URLSessionTransport()
+        // A session's file goes through iOS's own uploader, so it keeps sending in another app
+        // (Ben, 12/06/2026). Everything else stays on the ordinary session.
+        let transport = URLSessionTransport(background: .shared)
         let tokens = TokenSession(
             storage: KeychainTokenStorage(),
             transport: transport,

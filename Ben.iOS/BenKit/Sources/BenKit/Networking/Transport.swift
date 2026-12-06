@@ -35,10 +35,23 @@ extension Transport {
 
 public struct URLSessionTransport: Transport {
     private let session: URLSession
+    #if !canImport(FoundationNetworking)
+    private let background: BackgroundUploads?
+    #endif
 
+    /// `background`, when given, sends every upload that reports progress (a session's file) through
+    /// iOS's own uploader, so it carries on in another app or with the phone locked. See
+    /// `BackgroundUploads`.
+    #if !canImport(FoundationNetworking)
+    public init(session: URLSession = .benShared, background: BackgroundUploads? = nil) {
+        self.session = session
+        self.background = background
+    }
+    #else
     public init(session: URLSession = .benShared) {
         self.session = session
     }
+    #endif
 
     public func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         let (data, response) = try await session.data(for: request)
@@ -58,6 +71,11 @@ public struct URLSessionTransport: Transport {
     public func upload(_ request: URLRequest, fromFile file: URL,
                        progress: UploadProgressHandler?) async throws -> (Data, HTTPURLResponse) {
         guard let progress else { return try await upload(request, fromFile: file) }
+        #if !canImport(FoundationNetworking)
+        if let background {
+            return try await background.upload(request, fromFile: file, progress: progress)
+        }
+        #endif
         let (data, response) = try await session.upload(
             for: request, fromFile: file, delegate: UploadProgressDelegate(progress))
         return (data, try Self.http(response))
