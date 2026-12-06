@@ -31,6 +31,11 @@ it is hidden from everybody else, but still takes its number. No other sub-headi
 1.0.0 holds everything up to going live, summarized rather than listed: the site was not yet open, and a
 day-by-day account of building it would say nothing to anyone using it now.
 
+## 2.23.3 · 2026-12-06
+
+- The help for the IsHaunted app shows the person map, the scan panel, what to keep of a scan, and what
+  changed in a room, as they look on an iPhone.
+
 ## 2.23.2 · 2026-12-05
 
 - In the help, a paragraph that follows a list no longer runs straight on from the list's last item.

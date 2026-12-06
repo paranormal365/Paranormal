@@ -248,6 +248,8 @@ With it on, the camera **draws a stick figure over anyone it sees**, and the fig
 The video keeps recording the whole time. Turning the switch on or off ends one stretch of video and starts
 the next, and the app remembers your choice for your next session.
 
+![A stick figure drawn over someone the camera sees](/help/media/the-mobile-apps/iphone-person-map.png)
+
 If the room you're in has a scan (see *Scanning a room*, below), the person map also looks for **anything
 person-sized that isn't in the scan**. It outlines that shape with a dashed box, labeled with its size and
 how far away it is, for example *45 × 160 × 30 cm · 2.1 m*. A shape is never given a figure. It's only
@@ -256,12 +258,16 @@ the room, so the switch says *Finding this room's scan. Look around slowly.* The
 shapes the room's scan doesn't have.* If the room isn't recognized, the figure is still drawn but shapes
 aren't checked.
 
+![A dashed box around a shape the room's scan doesn't have, with its size and distance](/help/media/the-mobile-apps/iphone-person-map-shape.png)
+
 Each time a figure is in view, the session gets a **Figure seen** mark that says how long it was in view.
 Each shape gets an **Unexplained shape** mark. These marks are added when that stretch of video is saved.
 
 On the review screen, the figure is drawn over the video where it was seen. **Show the figure** turns the
 drawing off and on. **Export with the figure drawn** makes a copy of the video with the figure drawn into
 it. Then **Share the copy** sends it on.
+
+![The review, with the figure drawn over the video](/help/media/the-mobile-apps/iphone-person-map-review.png)
 
 ### If you put the app away
 
@@ -303,6 +309,8 @@ to be signed in. Other phones and iPads don't have the sensor, so the panel isn'
 A room's scan belongs to **the place**, not to you, so a place has one scan of each room. Everyone who
 comes after you compares against that scan instead of scanning the room again.
 
+![The scan panel, for a room with no scan yet](/help/media/the-mobile-apps/iphone-scan-panel.png)
+
 1. Tap **Choose the place**. On *Where is this?*, pick a place under *Near you*, or name one and tap
    **Use this place**. You can only name a public place this way (a landmark, a business, a cemetery). A
    home is scanned through the group working there.
@@ -315,6 +323,8 @@ comes after you compares against that scan instead of scanning the room again.
    Each choice shows its size. If your account doesn't have room, it says how much you need. You can
    also **Discard this scan**.
 5. The scan is sent. Keep the app open until it's done. Then tap **View the scan** to walk through it.
+
+![Keep what? Model and pictures, or Model only, each with its size](/help/media/the-mobile-apps/iphone-scan-keep.png)
 
 While you're scanning, nobody else can start scanning that room. They see *Dana is scanning this room*
 instead. If someone else's scan arrives first, the app asks what to do with yours: **Keep it as a
@@ -350,6 +360,8 @@ lamp is gone*, or *Something is new (30 × 20 × 15 cm)*, with a picture when th
 hear it read aloud. Moves under 3 cm or 5° are left out, because those come from the sensor, not the
 room. Anything without a name is only listed if it's at least the size of a shoebox. If nothing moved, the
 app says so.
+
+![What changed in the room: the chair moved, and something is new](/help/media/the-mobile-apps/iphone-scan-changes.png)
 
 The comparison is kept in your session, not with the place. The session gets a **Room compared** mark
 and a **Something changed** mark for each change. Tap **See them in the room** to see where each change is
