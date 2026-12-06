@@ -106,7 +106,7 @@ public actor APIClient {
     /// Multipart upload composed to a scratch file so memory stays flat even
     /// for video. Decodes the response like `load`.
     public func upload<T: Decodable & Sendable>(
-        _ endpoint: Endpoint, as type: T.Type
+        _ endpoint: Endpoint, as type: T.Type, progress: UploadProgressHandler? = nil
     ) async -> LoadResult<T> {
         guard case .multipart(let multipart) = endpoint.body else {
             assertionFailure("upload() requires a multipart endpoint body")
@@ -122,7 +122,10 @@ public actor APIClient {
         defer { try? FileManager.default.removeItem(at: scratch) }
         do {
             try multipart.write(to: scratch)
-            let (data, response) = try await transport.upload(request, fromFile: scratch)
+            // A large file can take minutes to arrive and the server a while to store it; the
+            // default minute of silence would end it while the server is still writing.
+            request.timeoutInterval = max(request.timeoutInterval, 600)
+            let (data, response) = try await transport.upload(request, fromFile: scratch, progress: progress)
             await noteRefusal(response, to: request)
             return ResponseMapping.decode(
                 T.self, statusCode: response.statusCode,

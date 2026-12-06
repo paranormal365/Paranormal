@@ -17,6 +17,20 @@ public protocol Transport: Sendable {
     /// Downloads to a temporary file the caller must move or consume promptly.
     func download(_ request: URLRequest) async throws -> (URL, HTTPURLResponse)
     func upload(_ request: URLRequest, fromFile file: URL) async throws -> (Data, HTTPURLResponse)
+    /// `upload`, telling `progress` how many bytes have gone of how many as they go.
+    func upload(_ request: URLRequest, fromFile file: URL,
+                progress: UploadProgressHandler?) async throws -> (Data, HTTPURLResponse)
+}
+
+/// Bytes sent so far, and the total. Called on any thread.
+public typealias UploadProgressHandler = @Sendable (_ sent: Int64, _ total: Int64) -> Void
+
+extension Transport {
+    /// A transport that can't report progress (the tests' stand-in) just sends.
+    public func upload(_ request: URLRequest, fromFile file: URL,
+                       progress: UploadProgressHandler?) async throws -> (Data, HTTPURLResponse) {
+        try await upload(request, fromFile: file)
+    }
 }
 
 public struct URLSessionTransport: Transport {
@@ -41,11 +55,31 @@ public struct URLSessionTransport: Transport {
         return (data, try Self.http(response))
     }
 
+    public func upload(_ request: URLRequest, fromFile file: URL,
+                       progress: UploadProgressHandler?) async throws -> (Data, HTTPURLResponse) {
+        guard let progress else { return try await upload(request, fromFile: file) }
+        let (data, response) = try await session.upload(
+            for: request, fromFile: file, delegate: UploadProgressDelegate(progress))
+        return (data, try Self.http(response))
+    }
+
     private static func http(_ response: URLResponse) throws -> HTTPURLResponse {
         guard let http = response as? HTTPURLResponse else {
             throw URLError(.badServerResponse)
         }
         return http
+    }
+}
+
+/// Passes the bytes a task has sent to a handler (Ben, 12/03/2026: "there is no indicator to how fast
+/// it is being transferred, how much has transferred and how much total").
+private final class UploadProgressDelegate: NSObject, URLSessionTaskDelegate, Sendable {
+    private let handler: UploadProgressHandler
+    init(_ handler: @escaping UploadProgressHandler) { self.handler = handler }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didSendBodyData bytesSent: Int64,
+                    totalBytesSent: Int64, totalBytesExpectedToSend: Int64) {
+        handler(totalBytesSent, totalBytesExpectedToSend)
     }
 }
 
