@@ -558,8 +558,10 @@ rather than quietly accepted. On the website, the session appears as that one fi
 separate uploads.
 
 While it sends, a bar under **Send** shows how much has gone of how much, how fast, and about how long is
-left, then that the site is storing it. Keep IsHaunted open until it's sent. On iPhone Duo, folding or
-opening the phone closes the send screen but not the send: open it again to see how far it has got.
+left, then that the site is storing it. It keeps sending if you switch to another app or lock the phone;
+only swiping IsHaunted away in the app switcher stops it. If the connection drops, it says so: tap **Send**
+to try again. On iPhone Duo, folding or opening the phone closes the send screen but not the send: open it
+again to see how far it has got.
 
 Who can send a recording to an investigation: anyone who was **on** it, any active **member of the
 group** running it, and — when the investigation or its case is **public** — anyone at all. An open
