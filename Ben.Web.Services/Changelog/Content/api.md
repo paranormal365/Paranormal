@@ -33,6 +33,10 @@ it is hidden from everybody else, but still takes its number. No other sub-headi
 This stream deliberately does not repeat the website's list. A change people meet as a page
 belongs there; this is for the part underneath.
 
+## 2.10.1 · 2026-12-17
+
+- A security update from Microsoft is applied to the service.
+
 ## 2.10.0 · 2026-12-03
 
 - A field session from the phone can be up to 1000 MB. Anything over 128 MB used to be refused,
