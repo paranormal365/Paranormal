@@ -31,6 +31,10 @@ it is hidden from everybody else, but still takes its number. No other sub-headi
 1.0.0 holds everything up to going live, summarized rather than listed: the site was not yet open, and a
 day-by-day account of building it would say nothing to anyone using it now.
 
+## 2.23.7 · 2026-12-17
+
+- A security update from Microsoft is applied to the site.
+
 ## 2.23.6 · 2026-12-17
 
 - The help for the IsHaunted app says a session keeps sending in another app or with the phone locked,
