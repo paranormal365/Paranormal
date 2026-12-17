@@ -427,7 +427,7 @@ struct UploadSessionView: View {
                             .font(.caption).foregroundStyle(Theme.fog)
                             .monospacedDigit()
                     }
-                    Text("Keep IsHaunted open until it's sent.")
+                    Text("It keeps sending if you switch apps or lock the phone.")
                         .font(.caption2).foregroundStyle(Theme.fog)
                 }
                 .accessibilityElement(children: .combine)
@@ -764,7 +764,7 @@ struct UploadSessionView: View {
             dependencies.sending[sessionId] = UploadProgress()
 
             guard case .success(let server) = result else {
-                if case .failure(let error) = result { errorMessage = error.message }
+                if case .failure(let error) = result { errorMessage = error.sendMessage }
                 // One file means one outcome: nothing arrived, so nothing is marked as having.
                 for capture in captures where progress[capture.id] == .sending {
                     progress[capture.id] = .failed(

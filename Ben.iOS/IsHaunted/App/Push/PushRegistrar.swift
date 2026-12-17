@@ -97,6 +97,14 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         return true
     }
 
+    /// A session finished sending (or failed) while IsHaunted was in the background: iOS starts or
+    /// wakes the app to hear about it. See `BackgroundUploads`.
+    func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String,
+                     completionHandler: @escaping () -> Void) {
+        nonisolated(unsafe) let done = completionHandler
+        BackgroundUploads.shared.handleEvents(for: identifier) { done() }
+    }
+
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
         MainActor.assumeIsolated { PushRegistrar.shared.tokenArrived(deviceToken) }
     }

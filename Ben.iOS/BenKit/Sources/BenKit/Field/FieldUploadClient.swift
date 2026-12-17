@@ -167,3 +167,16 @@ public struct FieldUploadClient: Sendable {
         }
     }
 }
+
+extension FeedActionError {
+    /// What the send screen says when a session didn't go. A failure with no sentence from the server
+    /// means the server never answered: the connection dropped or the site couldn't be reached. The
+    /// feed's "Couldn't post that" said nothing about what had happened, or what to do (Ben,
+    /// 12/06/2026).
+    public var sendMessage: String {
+        if case .failed(reason: nil) = self {
+            return "The connection dropped while sending. Tap Send to try again."
+        }
+        return message
+    }
+}
