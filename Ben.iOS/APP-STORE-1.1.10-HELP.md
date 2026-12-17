@@ -1,5 +1,7 @@
 # Help to add when IsHaunted 1.1.10 is live
 
+**Done 12/17/2026:** 1.1.10 was released 12/07/2026; the sentence below is in the-mobile-apps.md.
+
 Held back until the App Store has 1.1.10: on 1.1.9, switching apps still stops a send. Drafted 12/06/2026
 from the code on `release/ios-1.1.10`, in the app's own words.
 

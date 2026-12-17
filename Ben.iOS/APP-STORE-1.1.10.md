@@ -56,6 +56,6 @@ If anything is wrong, tell Claude before submitting. A fix means a new build, 24
 
    **Promotional text:** unchanged. **Description:** unchanged.
 
-5. Select build **23**, then **Add for Review**.
+5. Select build **23**, then **Add for Review**. Released 12/07/2026.
 6. When Apple approves it, add ` · ` and the date to the `## 1.1.10` heading in
    `Ben.Web.Services/Changelog/Content/ios.md`, then put in the help from `APP-STORE-1.1.10-HELP.md`.
