@@ -7,11 +7,11 @@
 	<!-- The video editor's version: the newest released heading of
 	     Ben.Web.Services/Changelog/Content/video-editor.md. It changes only at release, in the same
 	     commit that turns "## Unreleased" into "## x.y.z" (ChangelogServiceTests). -->
-	<Version>1.0.1</Version>
+	<Version>1.0.2</Version>
 	</PropertyGroup>
 
   <ItemGroup>
-	<PackageReference Include="Microsoft.Extensions.Http" Version="10.0.11" />
+	<PackageReference Include="Microsoft.Extensions.Http" Version="10.0.16" />
 	<PackageReference Include="Telerik.UI.for.Blazor" Version="15.1.0" />
   </ItemGroup>
 

@@ -30,6 +30,10 @@ it is hidden from everybody else, but still takes its number. No other sub-headi
 
 **Tracked from 10/14/2026.** 1.0.0 is the editor as it stood then, summarized.
 
+## 1.0.2 · 2026-12-17
+
+- A security update from Microsoft is applied to the video editor.
+
 ## 1.0.1 · 2026-12-03
 
 - The browser tab shows the IsHaunted icon.
