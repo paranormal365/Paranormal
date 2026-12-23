@@ -62,7 +62,7 @@ public sealed class MyMessagesController : BenControllerBase
                 t.UserMessage.HideSenderIdentity ? null : (Guid?)t.UserMessage.CreatedByAppUserId,
                 t.UserMessage.HideSenderIdentity
                     ? null
-                    : (t.UserMessage.CreatedByAppUser.DisplayName ?? t.UserMessage.CreatedByAppUser.Email),
+                    : (t.UserMessage.CreatedByAppUser.DisplayName ?? t.UserMessage.CreatedByAppUser.Handle),
                 t.UserMessage.HideSenderIdentity))
             .ToListAsync(ct);
 

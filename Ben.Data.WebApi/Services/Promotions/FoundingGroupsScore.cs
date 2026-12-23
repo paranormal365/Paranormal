@@ -38,7 +38,7 @@ public static class FoundingGroupsScore
             from m in db.OrganizationUserMemberships.AsNoTracking()
             join u in db.Users.AsNoTracking() on m.AppUserId equals u.Id
             where m.OrganizationId == organizationId && m.IsActive && u.EmailConfirmed
-            select new { u.Id, Name = u.DisplayName ?? u.UserName ?? "A member" }).ToListAsync(ct);
+            select new { u.Id, Name = u.DisplayName ?? u.Handle ?? "A member" }).ToListAsync(ct);
         var ids = people.Select(x => x.Id).ToList();
 
         var sessions = await db.FieldSessionUploads.AsNoTracking()

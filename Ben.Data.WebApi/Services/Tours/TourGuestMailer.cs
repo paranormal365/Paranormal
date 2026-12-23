@@ -176,7 +176,7 @@ public sealed class TourGuestMailer
                 Guides = e.Guides.OrderBy(g => g.SortOrder)
                     .Select(g => new
                     {
-                        Name = g.AppUser.DisplayName ?? g.AppUser.UserName ?? "your guide",
+                        Name = g.AppUser.DisplayName ?? g.AppUser.Handle ?? "your guide",
                         PhotoId = db.AppUserPhotos
                             .Where(p => p.AppUserId == g.AppUserId && p.IsPublic && p.IsActive)
                             .Select(p => (Guid?)p.UploadFileId).FirstOrDefault(),

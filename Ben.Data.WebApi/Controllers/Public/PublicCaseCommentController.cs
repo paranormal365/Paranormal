@@ -54,7 +54,7 @@ public sealed class PublicCaseCommentController : BenControllerBase
             .OrderBy(m => m.DateCreated)
             .Select(m => new PublicCaseComment(
                 m.Id,
-                m.AuthorAppUser.DisplayName ?? m.AuthorAppUser.UserName ?? "Somebody",
+                m.AuthorAppUser.DisplayName ?? m.AuthorAppUser.Handle ?? "Somebody",
                 m.AuthorAppUser.Handle,
                 m.Body,
                 m.DateCreated,
@@ -110,7 +110,7 @@ public sealed class PublicCaseCommentController : BenControllerBase
             .FirstAsync(ct);
 
         return Ok(new PublicCaseComment(
-            comment.Id, author.DisplayName ?? author.UserName ?? "Somebody", author.Handle,
+            comment.Id, author.DisplayName ?? author.Handle ?? "Somebody", author.Handle,
             comment.Body, comment.DateCreated, IsMine: true, IsHidden: false));
     }
 

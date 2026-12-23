@@ -65,7 +65,7 @@ public class OrgCalendarEventProfile : Profile
             .ForMember(d => d.Guides, o => o.MapFrom(s =>
                 s.Guides.OrderBy(g => g.SortOrder).Select(g => new Ben.Service.Models.Entities.EventGuideRecord(
                     g.AppUserId,
-                    g.AppUser.DisplayName ?? g.AppUser.Email ?? "A guide",
+                    g.AppUser.DisplayName ?? g.AppUser.Handle ?? "A guide",
                     g.AppUser.Handle,
                     (Guid?)null)).ToList()));
     }

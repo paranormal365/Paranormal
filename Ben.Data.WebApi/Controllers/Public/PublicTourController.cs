@@ -114,7 +114,7 @@ public sealed class PublicTourController : BenControllerBase
             .Select(e => new PublicTourGuestPhoto(
                 e.Id, e.OrgCalendarEventId, e.UploadFile.FileName, e.UploadFile.ContentType,
                 e.Note,
-                e.SubmittedByAppUser.DisplayName ?? e.SubmittedByAppUser.UserName ?? "A guest",
+                e.SubmittedByAppUser.DisplayName ?? e.SubmittedByAppUser.Handle ?? "A guest",
                 e.DateCreated))
             .ToListAsync(ct);
 
@@ -164,7 +164,7 @@ public sealed class PublicTourController : BenControllerBase
             .OrderByDescending(e => e.DateCreated)
             .Select(e => new EventEvidenceController.EvidenceSubmissionRecord(
                 e.Id, e.OrgCalendarEventId, e.OrgCalendarEvent.Title,
-                e.SubmittedByAppUser.DisplayName ?? e.SubmittedByAppUser.UserName ?? "You",
+                e.SubmittedByAppUser.DisplayName ?? e.SubmittedByAppUser.Handle ?? "You",
                 e.UploadFileId, e.UploadFile.FileName, e.UploadFile.ContentType,
                 e.Note, e.Status, e.RejectionReason, e.DateCreated,
                 e.PublishedToPlaceAtUtc,
@@ -206,7 +206,7 @@ public sealed class PublicTourController : BenControllerBase
             .OrderByDescending(r => r.DateCreated)
             .Select(r => new TourReviewRecord(
                 r.Id,
-                r.AppUser.DisplayName ?? r.AppUser.UserName ?? "A guest",
+                r.AppUser.DisplayName ?? r.AppUser.Handle ?? "A guest",
                 r.AppUser.Handle,
                 r.Stars, r.Comment, r.DateCreated,
                 r.AppUserId == userId,

@@ -362,7 +362,7 @@ public sealed class TourController : OrgCmsControllerBase
             next?.UrlName is { Length: > 0 } slug
                 ? $"/o/{tour.Organization.UrlName}/events/{slug}" : null,
             [.. tour.Guides.OrderBy(g => g.SortOrder)
-                 .Select(g => g.AppUser.DisplayName ?? g.AppUser.Email ?? "your guide")],
+                 .Select(g => g.AppUser.DisplayName ?? g.AppUser.Handle ?? "your guide")],
             [.. tour.Guides.OrderBy(g => g.SortOrder)
                  .Where(g => photos.Any(p => p.AppUserId == g.AppUserId))
                  .Select(g => (g.AppUser.DisplayName ?? "your guide",
@@ -483,7 +483,7 @@ public sealed class TourController : OrgCmsControllerBase
         if (stranger == Guid.Empty) return null;
 
         var name = await db.AppUsers.AsNoTracking()
-            .Where(u => u.Id == stranger).Select(u => u.DisplayName ?? u.Email).FirstOrDefaultAsync(ct);
+            .Where(u => u.Id == stranger).Select(u => u.DisplayName ?? u.Handle).FirstOrDefaultAsync(ct);
 
         return $"{name ?? "That person"} isn't a member of this group, so they can't be listed as "
              + "a guide. Invite them first — a guest is told who they are meeting, and that has to "
@@ -624,7 +624,7 @@ public sealed class TourController : OrgCmsControllerBase
                 t.MailSubjectTemplate, t.MailBodyTemplate, t.RetiredAtUtc,
                 [.. t.Guides.OrderBy(g => g.SortOrder).Select(g => new TourGuideRecord(
                     g.AppUserId,
-                    g.AppUser.DisplayName ?? g.AppUser.Email ?? "A guide",
+                    g.AppUser.DisplayName ?? g.AppUser.Handle ?? "A guide",
                     g.AppUser.Handle,
                     photos.FirstOrDefault(p => p.AppUserId == g.AppUserId)?.UploadFileId))],
                 upcoming.Count, mine.Count,

@@ -61,7 +61,7 @@ public sealed class MyBlocksController : BenControllerBase
             .Join(db.AppUsers.AsNoTracking(),
                   b => b.BlockedAppUserId, u => u.Id,
                   (b, u) => new BlockedUserRecord(
-                      u.Id, u.DisplayName ?? u.Email ?? "Unknown", b.DateCreated))
+                      u.Id, u.DisplayName ?? u.Handle ?? "Unknown", b.DateCreated))
             .ToListAsync(ct);
 
         return Ok(blocks);
