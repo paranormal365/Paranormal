@@ -144,6 +144,6 @@ public sealed class HostedEventAnnouncementController : OrgCmsControllerBase
                 a.Id, a.Subject, a.Body, a.HostedEventNightId,
                 a.HostedEventNight != null ? a.HostedEventNight.Date : null,
                 a.IncludeUnconfirmed, a.Recipients, a.Emailed,
-                a.SentByAppUser.DisplayName ?? a.SentByAppUser.Email ?? "Somebody", a.SentUtc))
+                a.SentByAppUser.DisplayName ?? a.SentByAppUser.Handle ?? "Somebody", a.SentUtc))
             .ToListAsync(ct);
 }

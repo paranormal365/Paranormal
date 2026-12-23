@@ -110,7 +110,7 @@ public sealed class PublicHostedEventReviewController : BenControllerBase
             .OrderByDescending(r => r.DateCreated)
             .Select(r => new TourReviewRecord(
                 r.Id,
-                r.AppUser.DisplayName ?? r.AppUser.UserName ?? "A guest",
+                r.AppUser.DisplayName ?? r.AppUser.Handle ?? "A guest",
                 r.AppUser.Handle,
                 r.Stars, r.Comment, r.DateCreated,
                 r.AppUserId == userId,

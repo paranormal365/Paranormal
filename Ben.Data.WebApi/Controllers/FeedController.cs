@@ -238,13 +238,13 @@ public sealed class FeedController : BenControllerBase
 
         var user = await db.AppUsers.AsNoTracking()
             .Where(u => u.Id == appUserId)
-            .Select(u => new { u.Id, u.DisplayName, u.Email })
+            .Select(u => new { u.Id, u.DisplayName, u.Handle })
             .FirstOrDefaultAsync(ct);
         if (user is null) return NotFound();
 
         return Ok(new FeedProfileRecord(
             user.Id,
-            user.DisplayName ?? user.Email ?? "Unknown",
+            user.DisplayName ?? user.Handle ?? "Unknown",
             await VisiblePosts(db).CountAsync(m => m.AuthorAppUserId == appUserId, ct),
             await db.UserFollows.AsNoTracking().CountAsync(f => f.FollowedAppUserId == appUserId, ct),
             await db.UserFollows.AsNoTracking().CountAsync(f => f.FollowerAppUserId == appUserId, ct),
@@ -1199,7 +1199,7 @@ public sealed class FeedController : BenControllerBase
 
         var names = await db.AppUsers.AsNoTracking()
             .Where(u => authorIds.Contains(u.Id))
-            .Select(u => new { u.Id, Name = u.DisplayName ?? u.Email })
+            .Select(u => new { u.Id, Name = u.DisplayName ?? u.Handle })
             .ToDictionaryAsync(u => u.Id, u => u.Name ?? "Unknown", ct);
 
         var mentions = await db.OrgMessageMentions.AsNoTracking()
@@ -1209,7 +1209,7 @@ public sealed class FeedController : BenControllerBase
                 m.OrgMessageId,
                 m.MentionedAppUserId,
                 m.MentionedAppUser.Handle,
-                Name = m.MentionedAppUser.DisplayName ?? m.MentionedAppUser.Email,
+                Name = m.MentionedAppUser.DisplayName ?? m.MentionedAppUser.Handle,
             })
             .ToListAsync(ct);
 

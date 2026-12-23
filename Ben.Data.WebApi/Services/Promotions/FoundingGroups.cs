@@ -118,7 +118,7 @@ public static class FoundingGroups
             select new
             {
                 m.AppUserId,
-                Name = u.DisplayName ?? u.UserName ?? "A member",
+                Name = u.DisplayName ?? u.Handle ?? "A member",
                 u.EmailConfirmed,
                 m.DateCreated,
                 OtherGroups = db.OrganizationUserMemberships.Count(o => o.AppUserId == m.AppUserId && o.IsActive

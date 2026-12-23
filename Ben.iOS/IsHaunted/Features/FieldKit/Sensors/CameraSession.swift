@@ -253,11 +253,7 @@ final class FieldCameraSession {
                 // this path. Left as it was, the microphone stayed attached to THIS session while
                 // the field recorder tried to take it back, and the preset stayed at 720p for the
                 // rest of the night.
-                if let audioInput {
-                    session.removeInput(audioInput)
-                    self.audioInput = nil
-                }
-                if session.canSetSessionPreset(.medium) { session.sessionPreset = .medium }
+                unwindClipSetup()
                 session.commitConfiguration()
                 throw FieldCameraError.clipFailed(
                     "This device won't record a clip while it is watching the room.")
@@ -265,6 +261,16 @@ final class FieldCameraSession {
             session.addOutput(movieOutput)
         }
         session.commitConfiguration()
+
+        // A recording started with no live picture to record raises an exception that ends the
+        // app (Ben, 12/17/2026). Refused instead: the next sync starts it once the camera runs.
+        guard session.isRunning, movieOutput.connection(with: .video)?.isActive == true else {
+            session.beginConfiguration()
+            session.removeOutput(movieOutput)
+            unwindClipSetup()
+            session.commitConfiguration()
+            throw FieldCameraError.notRunning
+        }
 
         if let connection = movieOutput.connection(with: .video),
            let angle = rotation?.videoRotationAngleForHorizonLevelCapture,
@@ -278,6 +284,16 @@ final class FieldCameraSession {
         clipCapture = capture
         captureClipStartedAt = Date()
         movieOutput.startRecording(to: url, recordingDelegate: capture)
+    }
+
+    /// Puts back what `startClip` changed before a clip could start: the microphone off, the
+    /// watching preset back. Inside a configuration the caller opened.
+    private func unwindClipSetup() {
+        if let audioInput {
+            session.removeInput(audioInput)
+            self.audioInput = nil
+        }
+        if session.canSetSessionPreset(.medium) { session.sessionPreset = .medium }
     }
 
     /// Ends the clip and hands back the file it wrote.
@@ -341,13 +357,45 @@ final class FieldCameraSession {
         return map
     }
 
-    /// Takes the camera back from the person map. The caller closes any clip first.
-    func turnOffPersonMap() {
+    /// Takes the camera back from the person map, and returns once this session's own capture is
+    /// running again. The caller closes any clip first.
+    ///
+    /// Ben, 12/17/2026: switching the person map off mid-recording froze the app and closed it. The
+    /// capture was started in the background and the session's next clip started at once, before
+    /// the camera was running: setting the clip up waited on the main thread for the start to
+    /// finish, and a recording started on a capture with no running camera ends the app. Turning
+    /// the person map ON already waited for the camera to change hands; now turning it off does too.
+    func turnOffPersonMap() async {
         guard let personMap else { return }
         personMap.stop()
         self.personMap = nil
         delegate.forgetLastFrame()
-        configureAndRun()
+        guard configure() else { return }
+        captureProblem = nil
+
+        // ARKit lets the camera go a moment after it is paused; a start before then can fail. One
+        // more try after a short wait, then it is said.
+        let session = session
+        for attempt in 1...3 {
+            let running = await withCheckedContinuation { (done: CheckedContinuation<Bool, Never>) in
+                queue.async {
+                    session.startRunning()
+                    done.resume(returning: session.isRunning)
+                }
+            }
+            // Turned back on while this was starting: ARKit has it now, so this lets it go again.
+            if self.personMap != nil {
+                queue.async { session.stopRunning() }
+                return
+            }
+            if running {
+                captureRunning = true
+                captureProblem = nil
+                return
+            }
+            if attempt < 3 { try? await Task.sleep(for: .milliseconds(400)) }
+        }
+        captureProblem = "The camera didn't come back from the person map. Close this and open it again."
     }
 
     /// The person map's brightness grids, into the motion feed this session's own frames go to.
@@ -357,7 +405,16 @@ final class FieldCameraSession {
     }
 
     private func configureAndRun() {
-        guard !captureRunning else { return }
+        guard !captureRunning, configure() else { return }
+        let session = session
+        queue.async { session.startRunning() }
+        captureRunning = true
+        captureProblem = nil
+    }
+
+    /// Sets the capture up (camera in, frames and photos out) without starting it. False when there
+    /// is no camera to use, with the reason in `captureProblem`.
+    private func configure() -> Bool {
         session.beginConfiguration()
         // Low, on purpose: this feed is for aiming and for spotting movement, not for the
         // recording. High resolution here would cost battery all night for nothing — a clip
@@ -380,7 +437,7 @@ final class FieldCameraSession {
             else {
                 session.commitConfiguration()
                 captureProblem = "No camera is available on this device."
-                return
+                return false
             }
             session.addInput(input)
             cameraDevice = device
@@ -405,11 +462,7 @@ final class FieldCameraSession {
             rotation = AVCaptureDevice.RotationCoordinator(device: cameraDevice, previewLayer: nil)
         }
         watchForInterruptions()
-
-        let session = session
-        queue.async { session.startRunning() }
-        captureRunning = true
-        captureProblem = nil
+        return true
     }
 
     /// A phone call, another app taking the camera, or the system reclaiming it leaves a preview

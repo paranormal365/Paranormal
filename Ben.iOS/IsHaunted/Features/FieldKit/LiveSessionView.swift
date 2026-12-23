@@ -25,6 +25,8 @@ struct LiveSessionView: View {
     /// The person map, on a LiDAR phone (LiDAR plan, phase 4). Off until somebody turns it on:
     /// ARKit all night is heavier on the battery than the plain camera. Remembered once chosen.
     @AppStorage("fieldkit.person-map") private var personMapPreference = false
+    /// The person map being switched on or off, while the camera changes hands.
+    @State private var personMapChange: Task<Void, Never>?
     /// Set while Stop is closing the video and the session, so it cannot be pressed twice.
     @State private var stopping = false
     /// A permission somebody reached for and had refused — said, with the way to Settings.
@@ -886,15 +888,20 @@ struct LiveSessionView: View {
 
     /// Turns the person map on or off. The video so far is filed first, under the camera it was
     /// filmed with, and the next stretch starts under the other.
+    ///
+    /// One change at a time: a second tap waits for the first to finish handing the camera over,
+    /// so the two never pull the camera in opposite directions at once.
     private func setPersonMap(_ on: Bool) {
         personMapPreference = on
-        Task {
+        let previous = personMapChange
+        personMapChange = Task {
+            await previous?.value
             await finishVideo()
             if on {
                 let map = camera.turnOnPersonMap()
                 await loadBaseline(into: map)
             } else {
-                camera.turnOffPersonMap()
+                await camera.turnOffPersonMap()
             }
             syncVideo()
         }
