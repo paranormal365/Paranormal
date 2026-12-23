@@ -5,6 +5,7 @@ Started 12/17/2026 on branch `release/ios-1.1.11`, from `release/ios-1.1.10` aft
 
 | | |
 |---|---|
+| Status | **Released 12/17/2026** |
 | Version | **1.1.11** (`MARKETING_VERSION`) |
 | Build | **24** (`CURRENT_PROJECT_VERSION`). 1.1.10 was 23. |
 | Replaces | 1.1.10 (23), released 12/07/2026 |
