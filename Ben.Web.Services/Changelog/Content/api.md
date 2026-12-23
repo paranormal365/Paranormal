@@ -33,7 +33,7 @@ it is hidden from everybody else, but still takes its number. No other sub-headi
 This stream deliberately does not repeat the website's list. A change people meet as a page
 belongs there; this is for the part underneath.
 
-## Unreleased
+## 2.10.2 · 2026-12-23
 
 - Somebody who has cleared their display name is shown by their @name wherever other people see them.
 - A security update is applied to the service.
