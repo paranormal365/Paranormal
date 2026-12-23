@@ -71,7 +71,7 @@ public sealed class OrgFeedAttributionController : BenControllerBase
                 m.Id,
                 m.Body,
                 m.AuthorAppUserId,
-                AuthorName = m.AuthorAppUser.DisplayName ?? m.AuthorAppUser.Email,
+                AuthorName = m.AuthorAppUser.DisplayName ?? m.AuthorAppUser.Handle,
                 m.DateCreated,
                 m.CaseId,
                 CaseTitle = m.Case != null ? m.Case.Title : null,
@@ -84,7 +84,7 @@ public sealed class OrgFeedAttributionController : BenControllerBase
                 DeciderName = m.AttributionDecidedByAppUserId == null
                     ? null
                     : db.Users.Where(u => u.Id == m.AttributionDecidedByAppUserId)
-                        .Select(u => u.DisplayName ?? u.Email).FirstOrDefault(),
+                        .Select(u => u.DisplayName ?? u.Handle).FirstOrDefault(),
             })
             .ToListAsync(ct);
 

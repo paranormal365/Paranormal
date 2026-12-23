@@ -496,7 +496,7 @@ public sealed class OrgCalendarEventController : BenControllerBase
             TourName = loaded.Tour?.Name,
             Guides = [.. loaded.Guides.OrderBy(g => g.SortOrder).Select(g => new EventGuideRecord(
                 g.AppUserId,
-                g.AppUser.DisplayName ?? g.AppUser.Email ?? "A guide",
+                g.AppUser.DisplayName ?? g.AppUser.Handle ?? "A guide",
                 g.AppUser.Handle,
                 photos.FirstOrDefault(p => p.AppUserId == g.AppUserId)?.UploadFileId))],
         };

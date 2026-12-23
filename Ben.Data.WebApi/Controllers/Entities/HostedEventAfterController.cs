@@ -314,7 +314,7 @@ public sealed class HostedEventAfterController : OrgCmsControllerBase
             .Where(r => r.HostedEventId == ev.Id)
             .OrderByDescending(r => r.DateCreated)
             .Select(r => new TourReviewRecord(
-                r.Id, r.AppUser.DisplayName ?? r.AppUser.UserName ?? "A guest", r.AppUser.Handle,
+                r.Id, r.AppUser.DisplayName ?? r.AppUser.Handle ?? "A guest", r.AppUser.Handle,
                 r.Stars, r.Comment, r.DateCreated, false, r.HiddenAtUtc != null))
             .ToListAsync(ct);
         var (average, count) = await HostedEventReviews.RatingAsync(db, ev.Id, ct);
@@ -362,7 +362,7 @@ public sealed class HostedEventAfterController : OrgCmsControllerBase
                 b.Id, b.PartySize, b.OrganizerSaysCame, b.ThankedUtc,
                 Name = (b.LeadAppUser.FirstName != null && b.LeadAppUser.LastName != null
                     ? b.LeadAppUser.FirstName + " " + b.LeadAppUser.LastName
-                    : b.LeadAppUser.DisplayName ?? b.LeadAppUser.UserName) ?? "A guest",
+                    : b.LeadAppUser.DisplayName ?? b.LeadAppUser.Handle) ?? "A guest",
             })
             .ToListAsync(ct);
         return [.. rows.OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase)
