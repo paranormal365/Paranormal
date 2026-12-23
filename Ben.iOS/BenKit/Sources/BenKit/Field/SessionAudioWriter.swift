@@ -99,7 +99,7 @@ public final class SessionAudioWriter: @unchecked Sendable {
 
         guard let ready = conformed(buffer) else {
             // An empty buffer holds nothing to lose.
-            if buffer.frameLength > 0 { failed("The microphone's sound couldn't be read.") }
+            if buffer.frameLength > 0 { failed("the microphone's sound couldn't be read.") }
             Self.log.error("A buffer couldn't be converted to the recording's format.")
             return
         }
@@ -115,7 +115,7 @@ public final class SessionAudioWriter: @unchecked Sendable {
             framesWritten += Int64(ready.frameLength)
             failuresInARow = 0
         } catch {
-            failed(error.localizedDescription)
+            failed(RecordingSpace.reason(error))
             Self.log.error("A buffer couldn't be written: \(error.localizedDescription, privacy: .public)")
         }
     }

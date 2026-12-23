@@ -134,7 +134,7 @@ public final class FieldSessionStore {
             // Said by whoever ended it: `endSession` throws this. The session stays here and stays
             // marked as recording, so Stop can be tried again, and if the app closes first the
             // next launch puts it back together from its readings.
-            savingFailure = error.localizedDescription
+            savingFailure = RecordingSpace.reason(error)
         }
         load()
     }
@@ -673,7 +673,7 @@ public final class FieldSessionStore {
     public func endSession(_ id: UUID) async throws {
         if active?.sessionId == id { await deactivate() }
         if active?.sessionId == id {
-            throw FieldSessionError.notSaved(savingFailure ?? "It couldn't be written to this phone.")
+            throw FieldSessionError.notSaved(savingFailure ?? "this phone couldn't write the file.")
         }
         guard let context else { throw FieldSessionError.unavailable }
         guard let session = try fetch(id, in: context) else { return }

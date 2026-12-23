@@ -202,6 +202,20 @@ enum SessionRecovery {
 
 /// What to say about the room left on the phone.
 public enum RecordingSpace {
+    /// Why something couldn't be written, for somebody holding the phone. iOS's own sentence names
+    /// a file they have never heard of.
+    static func reason(_ error: Error) -> String {
+        var looking: NSError? = error as NSError
+        while let found = looking {
+            if (found.domain == NSCocoaErrorDomain && found.code == NSFileWriteOutOfSpaceError)
+                || (found.domain == NSPOSIXErrorDomain && found.code == Int(ENOSPC)) {
+                return "this phone is full."
+            }
+            looking = found.userInfo[NSUnderlyingErrorKey] as? NSError
+        }
+        return "this phone couldn't write the file."
+    }
+
     /// A sentence when there is little enough left to matter, and nil otherwise. Video fills a
     /// phone far faster than sound, so it is said sooner.
     public static func warning(freeBytes: Int64?, video: Bool) -> String? {

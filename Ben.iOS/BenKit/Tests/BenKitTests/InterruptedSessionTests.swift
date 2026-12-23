@@ -242,6 +242,15 @@ struct InterruptedSessionTests {
         #expect(RecordingSpace.warning(freeBytes: nil, video: true) == nil)
     }
 
+    @Test func aFullPhoneIsSaidInPlainWords() {
+        let full = NSError(domain: NSPOSIXErrorDomain, code: Int(ENOSPC))
+        let wrapped = NSError(domain: NSCocoaErrorDomain, code: NSFileWriteUnknownError,
+                              userInfo: [NSUnderlyingErrorKey: full])
+        #expect(RecordingSpace.reason(wrapped) == "this phone is full.")
+        #expect(RecordingSpace.reason(CocoaError(.fileWriteOutOfSpace)) == "this phone is full.")
+        #expect(!RecordingSpace.reason(CocoaError(.fileWriteNoPermission)).contains("full"))
+    }
+
     @Test func readingsThatCannotBeWrittenAreSaid() async throws {
         let phone = try phone()
         defer { try? FileManager.default.removeItem(at: phone.root) }

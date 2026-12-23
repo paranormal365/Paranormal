@@ -12,6 +12,7 @@ Started 12/23/2026 on branch `release/ios-1.1.12`, from develop after 1.1.11 was
 | Server work first | **None.** |
 | Screenshots | **Unchanged.** |
 | Help | Changed on this branch ("When something goes wrong" and sending a session). It goes live with the website after approval: rebuild the PDFs then. |
+| Checks | 12/23/2026: builds with no warnings; BenKit's 749 tests pass; 29 screen tests pass on the simulator, one of which closes the app mid-recording and finds the sound afterward. Not tried on a phone: calls, the lock screen and the camera need one. |
 
 ## 1. What changed
 
