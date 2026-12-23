@@ -47,6 +47,9 @@ public enum AudioRecordingEvent: Sendable, Equatable {
 
     /// It is available again: a recording that was running should carry on as a new clip.
     case resumed
+
+    /// Sound is arriving and can't be written to the phone, and why. Said once for each recording.
+    case notSaving(String)
 }
 
 public extension AudioRecording {

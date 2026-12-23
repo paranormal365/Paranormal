@@ -1708,9 +1708,12 @@ something that needs one of these, the app tells you which one is off and offers
 which goes straight to IsHaunted's page there. Turn it on and come back. The microphone in particular
 is checked before recording starts: without it, a recording would be silent, so the app won't start
 recording and tells you why.</p>
-<p><strong>The app closed mid-session.</strong> The session survives. It's listed as <em>interrupted</em>, with everything
-recorded up to that moment intact. Its end time is marked as unknown, since there's no way to know
-exactly when it stopped.</p>
+<p><strong>The app closed mid-session.</strong> The session survives. It's listed as <em>interrupted</em>, with its
+readings, marks, photos, video and sound up to that moment. The last few seconds of sound and video can be
+missing. Its end time is marked as unknown, since there's no way to know exactly when it stopped.</p>
+<p><strong>A warning at the top of the session.</strong> It appears when sound isn't being recorded, when the phone is
+running out of space, or when something can't be saved. If a call or another app takes the microphone, sound
+starts again by itself as soon as it can, and the warning goes away.</p>
 <h3>Sending a session to your group</h3>
 <p>Recording works offline, but <strong>sending needs a connection</strong>. Once you have one, choose the
 investigation the session belongs to — which also chooses its case — and pick which recordings to
@@ -1732,7 +1735,8 @@ running one.</p>
 <p>A session doesn't need an investigation at all. Someone scouting a building, or a guide walking a
 route, can keep it on their own account and attach it to an investigation later.</p>
 <p>Once everything is uploaded, the app offers to clear the recordings off the phone. It only offers
-when <strong>every</strong> file is confirmed on the server. Clearing removes the photos, video and audio but
+when <strong>every</strong> recording is on the server in full. If you sent some of them shorter or at a smaller size,
+it doesn't offer, because the full ones are only on your phone. Clearing removes the photos, video and audio but
 keeps the session, its readings and its marks — those are small, and losing the record of a night
 just to free up video space would be a poor trade. You can delete individual captures at any time if
 they're not worth keeping.</p>

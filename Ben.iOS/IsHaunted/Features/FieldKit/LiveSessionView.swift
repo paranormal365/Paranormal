@@ -90,6 +90,11 @@ struct LiveSessionView: View {
             .overlay(alignment: .bottomLeading) {
                 RailNoticeView(notice: notice).padding(.leading, 12).padding(.bottom, 14)
             }
+            // Above everything and never scrolled away: these are the things somebody recording
+            // would lose the night by not knowing.
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if let active, active.sessionId == sessionId { SessionWarnings(warnings: active.warnings) }
+            }
             .background(Theme.ink)
             .navigationTitle(summary?.title ?? "Session")
             .navigationBarTitleDisplayMode(.inline)
@@ -950,6 +955,29 @@ struct LiveSessionView: View {
             dismiss()
         } catch {
             errorMessage = error.localizedDescription
+        }
+    }
+}
+
+/// What the session has to say right now: sound that isn't being recorded, a phone that is full.
+private struct SessionWarnings: View {
+    let warnings: [String]
+
+    var body: some View {
+        if !warnings.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(warnings, id: \.self) { warning in
+                    Label(warning, systemImage: "exclamationmark.triangle.fill")
+                        .font(.footnote).foregroundStyle(Theme.bone)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16).padding(.vertical, 10)
+            .background(Theme.danger.opacity(0.35))
+            .background(Theme.ink)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("session-warnings")
         }
     }
 }

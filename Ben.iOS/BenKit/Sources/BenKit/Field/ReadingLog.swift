@@ -36,7 +36,16 @@ public actor ReadingLog {
         line.append(0x0A)   // newline
 
         let handle = try openedHandle()
-        try handle.write(contentsOf: line)
+        let end = try handle.offset()
+        do {
+            try handle.write(contentsOf: line)
+        } catch {
+            // A full phone can take part of a line. Left there, the next reading would be written
+            // onto the end of it and both would be unreadable, so the part is taken off again.
+            try? handle.truncate(atOffset: end)
+            _ = try? handle.seekToEnd()
+            throw error
+        }
 
         appendsSinceSync += 1
         if appendsSinceSync >= syncEvery {

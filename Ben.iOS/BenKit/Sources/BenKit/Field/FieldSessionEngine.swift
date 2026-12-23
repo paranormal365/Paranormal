@@ -8,6 +8,8 @@ public enum FieldEvent: Sendable {
     case marked(FieldMarkerRecord)
     /// A reading was appended to the log.
     case logged(count: Int)
+    /// A reading could not be written to the phone, and why.
+    case notSaved(String)
 }
 
 /// Everything the gauges draw, in one value.
@@ -564,9 +566,10 @@ public actor FieldSessionEngine {
             try await log.append(reading)
             emit(.logged(count: sequence))
         } catch {
-            // A log that cannot be written is worth knowing about, but it must not take the
-            // session down: the person is standing in a building and the other channels still
-            // work. The failure surfaces through the session's reading count not moving.
+            // A log that cannot be written must not take the session down: the person is standing
+            // in a building and the other channels still work. But it is said, and the warning goes
+            // away by itself once a reading is written again.
+            emit(.notSaved(error.localizedDescription))
         }
     }
 

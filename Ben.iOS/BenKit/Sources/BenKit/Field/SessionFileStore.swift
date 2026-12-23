@@ -42,6 +42,40 @@ public struct SessionFileStore: Sendable {
         directory(for: sessionId).appendingPathComponent("media", isDirectory: true)
     }
 
+    /// What is being recorded right now and is not finished yet: the sound's safety copy and the
+    /// video being filmed. Emptied as each recording is finished, so anything still here when the
+    /// app opens is what the app was recording when it closed. See `SessionRecovery`.
+    public func unfinishedDirectory(for sessionId: UUID) -> URL {
+        directory(for: sessionId).appendingPathComponent(Self.unfinishedFolder, isDirectory: true)
+    }
+
+    static let unfinishedFolder = "unfinished"
+
+    /// Where the safety copy of a sound file goes: `media/audio-001.m4a` is kept as
+    /// `unfinished/audio-001.aac` while it is being recorded.
+    public static func safetyCopy(for recording: URL) -> URL {
+        recording.deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent(unfinishedFolder, isDirectory: true)
+            .appendingPathComponent(recording.deletingPathExtension().lastPathComponent)
+            .appendingPathExtension("aac")
+    }
+
+    /// Written once an interrupted session has been put back together, so it is done once.
+    func recoveredFlag(for sessionId: UUID) -> URL {
+        directory(for: sessionId).appendingPathComponent("recovered")
+    }
+
+    /// How much room the phone has for recordings, counting what iOS would clear to make some.
+    public func freeBytes() -> Int64? {
+        var folder = root
+        // The folder may not exist until the first session; the volume it will be on does.
+        while !FileManager.default.fileExists(atPath: folder.path), folder.pathComponents.count > 1 {
+            folder.deleteLastPathComponent()
+        }
+        return try? folder.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+            .volumeAvailableCapacityForImportantUsage
+    }
+
     public func readingLogURL(for sessionId: UUID) -> URL {
         directory(for: sessionId).appendingPathComponent("readings.jsonl")
     }

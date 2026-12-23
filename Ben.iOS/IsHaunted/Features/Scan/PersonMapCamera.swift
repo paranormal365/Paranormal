@@ -72,7 +72,9 @@ final class PersonMapCamera {
                 problem = "This phone can't find a figure in the camera's picture."
                 return
             }
-            let relay = FrameRelay(continuation: continuation)
+            let relay = FrameRelay(continuation: continuation) { [weak self] change in
+                Task { @MainActor in self?.cameraChanged(change) }
+            }
             self.relay = relay
             session.delegate = relay
             session.delegateQueue = DispatchQueue(label: "com.ishaunted.person-map")
@@ -110,8 +112,26 @@ final class PersonMapCamera {
         problem = nil
     }
 
+    /// What ARKit said about the camera. Nothing used to listen, so a camera taken by something
+    /// else, or one that failed, left a still picture and no word about it.
+    fileprivate func cameraChanged(_ change: FrameRelay.Change) {
+        guard relay != nil else { return }
+        switch change {
+        case .interrupted: problem = "Something else is using the camera. It comes back by itself."
+        case .returned: problem = nil
+        case .failed(let why):
+            // Not running any more, so the video so far is closed and kept.
+            session?.pause()
+            relay?.finish()
+            relay = nil
+            isRunning = false
+            overlay = .empty
+            problem = "The person map stopped: \(why) Turn it off and on again."
+        }
+    }
+
     func stop() {
-        guard isRunning else { return }
+        guard isRunning || feeding != nil else { return }
         relocalizing?.cancel()
         source?.cancel()
         source = nil
@@ -190,10 +210,11 @@ final class PersonMapCamera {
 
     // MARK: - Clips and photos
 
-    func startClip() throws {
+    /// - Parameter parent: where the clip's folder goes while it is filmed; see `FieldCameraSession.clipFolder`.
+    func startClip(in parent: URL? = nil) throws {
         guard isRunning else { throw FieldCameraError.notRunning }
         guard clipStartedAt == nil else { return }
-        let folder = FileManager.default.temporaryDirectory
+        let folder = (parent ?? FileManager.default.temporaryDirectory)
             .appendingPathComponent("person-map-\(UUID().uuidString)", isDirectory: true)
         clipStartedAt = Date()
         let pipeline = pipeline
@@ -259,11 +280,25 @@ final class PersonMapCamera {
 /// ARKit's frames, turned into the person map's as they arrive — on ARKit's queue, and never kept:
 /// an ARFrame held on to holds the camera's buffers with it.
 private final class FrameRelay: NSObject, ARSessionDelegate, @unchecked Sendable {
+    enum Change: Sendable {
+        case interrupted, returned
+        case failed(String)
+    }
+
     private let continuation: AsyncStream<PersonMapPipeline.Frame>.Continuation
+    private let changed: @Sendable (Change) -> Void
     private let names = ARSkeletonDefinition.defaultBody2D.jointNames
 
-    init(continuation: AsyncStream<PersonMapPipeline.Frame>.Continuation) {
+    init(continuation: AsyncStream<PersonMapPipeline.Frame>.Continuation,
+         changed: @escaping @Sendable (Change) -> Void) {
         self.continuation = continuation
+        self.changed = changed
+    }
+
+    func sessionWasInterrupted(_ session: ARSession) { changed(.interrupted) }
+    func sessionInterruptionEnded(_ session: ARSession) { changed(.returned) }
+    func session(_ session: ARSession, didFailWithError error: Error) {
+        changed(.failed(error.localizedDescription))
     }
 
     func finish() { continuation.finish() }

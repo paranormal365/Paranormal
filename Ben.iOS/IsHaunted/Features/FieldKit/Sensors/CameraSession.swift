@@ -87,6 +87,12 @@ final class FieldCameraSession {
     var isRunning: Bool { personMap?.isRunning ?? captureRunning }
     var problem: String? { personMap.map(\.problem) ?? captureProblem }
     private var captureRunning = false
+    /// A start on its way: the camera takes a moment, on its own queue. Cleared by `stop`, so a
+    /// start that finishes after the camera was put away is not taken for a running camera.
+    @ObservationIgnored private var captureStart: UUID?
+    /// Where a clip is written while it is being filmed. Inside the session, so that if the app
+    /// closes, what was filmed is still there to be put back when it opens again.
+    @ObservationIgnored var clipFolder: URL?
     private var captureProblem: String?
 
     /// The clip being recorded now, and when it started, so the screen can count it up.
@@ -133,7 +139,7 @@ final class FieldCameraSession {
             if !personMap.isRunning { personMap.start(motion: motionSink) }
             return
         }
-        guard !captureRunning else { return }
+        guard !captureRunning, captureStart == nil else { return }
 
         switch AVCaptureDevice.authorizationStatus(for: .video) {
         case .authorized:
@@ -154,7 +160,8 @@ final class FieldCameraSession {
     func stop() {
         personMapStart = nil
         personMap?.stop()
-        guard captureRunning else { return }
+        guard captureRunning || captureStart != nil else { return }
+        captureStart = nil
         let session = session
         queue.async { session.stopRunning() }
         captureRunning = false
@@ -176,7 +183,11 @@ final class FieldCameraSession {
     /// somebody takes by hand makes it, as the system decides.
     func capturePhoto() async throws -> URL {
         if let personMap { return try await personMap.still() }
-        guard captureRunning else { throw FieldCameraError.notRunning }
+        // A photo asked of a camera with no live picture raises an exception that ends the app,
+        // as a clip does (see `startClip`).
+        guard captureRunning, session.isRunning,
+              photoOutput.connection(with: .video)?.isActive == true
+        else { throw FieldCameraError.notRunning }
 
         let capture = PhotoCapture()
         photoCaptures.append(capture)
@@ -215,7 +226,7 @@ final class FieldCameraSession {
     /// remarks. `withSound: false` exists for a session recording no audio at all.
     func startClip(withSound: Bool = true) throws {
         // The person map's clips are picture only, like the session's video always is.
-        if let personMap { try personMap.startClip(); return }
+        if let personMap { try personMap.startClip(in: clipFolder); return }
         guard captureRunning else { throw FieldCameraError.notRunning }
         guard clipCapture == nil else { return }
 
@@ -278,8 +289,11 @@ final class FieldCameraSession {
             connection.videoRotationAngle = angle
         }
 
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("field-\(UUID().uuidString).mov")
+        let folder = clipFolder ?? FileManager.default.temporaryDirectory
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let url = folder.appendingPathComponent("field-\(UUID().uuidString).mov")
+        // The file can be played up to its last ten seconds even if it is never finished.
+        movieOutput.movieFragmentInterval = CMTime(seconds: 10, preferredTimescale: 600)
         let capture = ClipCapture()
         clipCapture = capture
         captureClipStartedAt = Date()
@@ -338,7 +352,8 @@ final class FieldCameraSession {
         let map = PersonMapCamera()
         personMap = map
         let sink = motionSink
-        if captureRunning {
+        if captureRunning || captureStart != nil {
+            captureStart = nil
             // ARKit starts once this session has let the camera go, not while it still holds it.
             captureRunning = false
             let session = session, token = UUID()
@@ -405,11 +420,29 @@ final class FieldCameraSession {
     }
 
     private func configureAndRun() {
-        guard !captureRunning, configure() else { return }
-        let session = session
-        queue.async { session.startRunning() }
-        captureRunning = true
+        guard !captureRunning, captureStart == nil, configure() else { return }
         captureProblem = nil
+        startCapture()
+    }
+
+    /// Starts the capture on its own queue, and says it is running once it is. It used to be called
+    /// running at once, so a photo or a clip asked for in that moment met a camera with no picture.
+    private func startCapture() {
+        let session = session, token = UUID()
+        captureStart = token
+        queue.async { [weak self] in
+            session.startRunning()
+            let running = session.isRunning, interrupted = session.isInterrupted
+            Task { @MainActor [weak self] in
+                guard let self, self.captureStart == token else { return }
+                self.captureStart = nil
+                self.captureRunning = running
+                // An interrupted camera starts again by itself, and has its own sentence.
+                if !running, !interrupted, self.captureProblem == nil {
+                    self.captureProblem = "The camera didn't start. Close this and open it again."
+                }
+            }
+        }
     }
 
     /// Sets the capture up (camera in, frames and photos out) without starting it. False when there
@@ -498,9 +531,7 @@ final class FieldCameraSession {
                 // Not while the person map has the camera: ARKit took it, and ARKit gives it back.
                 guard let self, self.personMap == nil else { return }
                 self.captureProblem = nil
-                let session = self.session
-                self.queue.async { session.startRunning() }
-                self.captureRunning = true
+                self.startCapture()
             }
         })
 
@@ -519,9 +550,8 @@ final class FieldCameraSession {
                 guard let self else { return }
                 if recoverable {
                     guard self.personMap == nil else { return }
-                    let session = self.session
-                    self.queue.async { session.startRunning() }
-                    self.captureRunning = true
+                    self.captureRunning = false
+                    self.startCapture()
                 } else {
                     self.captureRunning = false
                     self.captureProblem = error?.localizedDescription
