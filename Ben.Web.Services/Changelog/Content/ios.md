@@ -27,6 +27,11 @@ and ideas behind running the site, goes under a `### Administration` sub-heading
 after the lines everybody reads. Only SuperAdmins see those lines. A version with nothing else in
 it is hidden from everybody else, but still takes its number. No other sub-heading is read.
 
+## 1.1.11 · 2026-12-17
+
+- Turning the person map off while a session records no longer freezes the app and closes it. The
+  video picks up again once the camera is back.
+
 ## 1.1.10 · 2026-12-07
 
 - A session keeps sending while you're in another app or the phone is locked. Before, switching to
