@@ -361,7 +361,9 @@ public sealed class StoreRefundService(
     public async Task<StoreRefundAttempt> RetryAsync(Guid refundId, Guid? actor, CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        var refund = await db.StoreRefunds.Include(r => r.Order).FirstOrDefaultAsync(r => r.Id == refundId, ct);
+        var refund = await db.StoreRefunds.Include(r => r.Items).Include(r => r.Shipping)
+            .Include(r => r.Order).ThenInclude(o => o.Items).Include(r => r.Order).ThenInclude(o => o.Parcels)
+            .AsSplitQuery().FirstOrDefaultAsync(r => r.Id == refundId, ct);
         if (refund is null) return new StoreRefundAttempt(StoreRefundOutcomeKind.NotFound, null, null);
         if (!IsRetryable(refund, Now)) return StoreRefundAttempt.Refused(StoreOrderDeskSentences.NotRetryable);
         if (!gateway.IsConfigured) return new StoreRefundAttempt(StoreRefundOutcomeKind.Unavailable, null, StoreCheckoutSentences.PaymentsNotSetUp);
@@ -380,7 +382,16 @@ public sealed class StoreRefundService(
         if (existing is not null)
             return await BranchAsync(refund.Id, existing, actor, ct);
 
-        // 2. A fresh key, saved before the call — the old one is never sent again.
+        // 2. A new refund at Stripe, so what it gives back must still be there to give. While this one sat
+        // failed, the same item may have been refunded another way (audit, 12/23/2026).
+        var others = await db.StoreRefunds.AsNoTracking().Include(r => r.Items).Include(r => r.Shipping)
+            .Where(r => r.OrderId == refund.OrderId && r.Id != refund.Id).AsSplitQuery().ToListAsync(ct);
+        if (refund.Amount > Remaining(refund.Order, others)
+            || refund.Items.Any(i => i.Quantity > RefundableUnits(refund.Order.Items.Single(x => x.Id == i.OrderItemId), others))
+            || refund.Shipping.Any(s => s.Amount > ShippingRemaining(refund.Order.Parcels.Single(x => x.Id == s.ParcelId), others)))
+            return StoreRefundAttempt.Refused(StoreOrderDeskSentences.RefundedAnotherWay);
+
+        // 3. A fresh key, saved before the call — the old one is never sent again.
         refund.Attempt += 1;
         await db.SaveChangesAsync(ct);
         return await AskStripeAsync(refund.Order, refund, actor, ct);

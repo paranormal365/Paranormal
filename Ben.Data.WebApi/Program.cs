@@ -403,13 +403,13 @@ builder.Services.AddScoped<Ben.Data.WebApi.Services.Scheduling.IScheduledJob,
                            Ben.Data.WebApi.Services.Scheduling.EventReminderJob>();
 builder.Services.AddScoped<Ben.Data.WebApi.Services.Scheduling.IScheduledJob,
                            Ben.Data.WebApi.Services.Scheduling.TierChangeNoticeJob>();
-builder.Services.AddScoped<Ben.Data.WebApi.Services.Scheduling.IScheduledJob,
-                           Ben.Data.WebApi.Services.Scheduling.SubscriptionLapseJob>();
-// Charges saved cards as periods run out. Registered BEFORE the lapse job in source as a hint of
-// the intended order, though each pass runs every job regardless: renew first, lapse what
-// renewal could not save.
+// Charges saved cards as periods run out. Jobs run in the order they are registered, and this one has to
+// come before the lapse job: renew first, lapse what renewal could not save. They were the other way
+// round until 12/24/2026, so after a night offline a group lapsed before its card was tried.
 builder.Services.AddScoped<Ben.Data.WebApi.Services.Scheduling.IScheduledJob,
                            Ben.Data.WebApi.Services.Billing.StripeIntegration.StripeRenewalJob>();
+builder.Services.AddScoped<Ben.Data.WebApi.Services.Scheduling.IScheduledJob,
+                           Ben.Data.WebApi.Services.Scheduling.SubscriptionLapseJob>();
 // Housekeeping, and the only job here that removes rows. It ships inert — the window is 30 days
 // and nothing in the table was older than four days when it was written — and it will never touch
 // the audit log, which item 191 settled is archived rather than deleted.

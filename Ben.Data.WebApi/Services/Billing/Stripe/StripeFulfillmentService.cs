@@ -323,7 +323,16 @@ public sealed class StripeFulfillmentService
         // that period stops — the metadata says which this is, so a card charged a day early
         // neither gifts a free day nor bills one twice.
         var periodStart = facts.PeriodStartUtc ?? now;
-        var periodEnd   = periodStart.AddMonths((int)facts.Interval);
+        // A second checkout paid while the first one's period still stands (two tabs, both paid): its time
+        // goes on the end of what they have. Counted from today it would have overwritten days already
+        // paid for (audit, 12/23/2026). A change of cadence starts today, as it always has.
+        var paidThrough = facts.PeriodStartUtc is null && facts.Payable > 0m
+                       && sub.Status == SubscriptionStatus.Active && sub.Interval == facts.Interval
+                       && sub.CurrentPeriodEnd > now ? sub.CurrentPeriodEnd : null;
+        if (paidThrough is not null)
+            _log.LogWarning("Organization {OrganizationId} paid twice for its plan ({Reference}); the second payment extends it.",
+                facts.OrganizationId, reference);
+        var periodEnd   = (paidThrough ?? periodStart).AddMonths((int)facts.Interval);
         // A session created before the tour key existed carries no count, and opening its period
         // at zero would tell the add-on service that NOTHING was paid for — so the next tour
         // added is charged for every tour the business runs. When the tier is per-tour and the
@@ -566,9 +575,13 @@ public sealed class StripeFulfillmentService
                                  System.Globalization.DateTimeStyles.RoundtripKind, out var ps))
             periodStart = ps;
 
+        // Paid twice from two tabs: the second goes on the end, as for a plan.
+        var isRenewal = checkout.Metadata.ContainsKey(CheckoutFacts.Keys.PeriodStart);
+        var paidThrough = !isRenewal && seat.Status == SubscriptionStatus.Active && seat.CurrentPeriodEnd > now
+            ? seat.CurrentPeriodEnd : null;
         seat.Status             = SubscriptionStatus.Active;
         seat.CurrentPeriodStart = periodStart;
-        seat.CurrentPeriodEnd   = periodStart.AddMonths((int)seat.Interval);
+        seat.CurrentPeriodEnd   = (paidThrough ?? periodStart).AddMonths((int)seat.Interval);
         seat.ProviderName       = "Stripe";
         seat.ProviderCustomerRef      = checkout.CustomerRef ?? seat.ProviderCustomerRef;
         seat.ProviderPaymentMethodRef = checkout.PaymentMethodRef ?? seat.ProviderPaymentMethodRef;
@@ -948,6 +961,10 @@ public sealed class StripeFulfillmentService
             sub.DateUpdated = now;
             sub.UpdatedByAppUserId = buyerId;
         }
+
+        // Paid twice from two tabs: the second goes on the end, as for a plan.
+        if (!checkout.Metadata.ContainsKey(CheckoutFacts.Keys.PeriodStart) && sub.IsStanding(now))
+            periodEnd = sub.CurrentPeriodEnd!.Value.AddMonths(1);
 
         sub.Status = SubscriptionStatus.Active;
         sub.PriceAtPeriodStart = payable;

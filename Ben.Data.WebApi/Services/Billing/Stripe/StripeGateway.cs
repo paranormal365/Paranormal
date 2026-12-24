@@ -27,7 +27,10 @@ public sealed record StripeCheckoutSpec(
     string LineDescription,
     string SuccessUrl,
     string CancelUrl,
-    IReadOnlyDictionary<string, string> Metadata);
+    IReadOnlyDictionary<string, string> Metadata,
+    // Names the one thing being bought ("plan-<group>"), so opening a second checkout for it closes
+    // the first. Null for things a person may buy twice on purpose, such as event credits.
+    string? OnlyOne = null);
 
 /// <summary>What checkout creation hands back: where to send the person, and the customer the
 /// session was opened under (created on first use).</summary>
@@ -43,13 +46,20 @@ public sealed record StripeRenewalCharge(
     decimal Total,
     string Description,
     IReadOnlyDictionary<string, string> Metadata,
-    string IdempotencyKey);
+    string IdempotencyKey,
+    // The metadata that names the period being renewed. When given, a payment Stripe already took for
+    // that period is found and returned instead of the card being charged again, and the key follows the
+    // details of the charge. Null for a one-off charge, whose key is used exactly as written.
+    IReadOnlyDictionary<string, string>? RenewalOf = null);
 
 /// <summary>What an off-session charge came back as, reduced to what the job acts on.</summary>
 /// <param name="Succeeded">True when the card was charged there and then. False is a decline or
 /// an authentication demand — either way the money did not move and the lapse machinery owns
 /// what happens next.</param>
-public sealed record StripeChargeOutcome(bool Succeeded, string PaymentIntentRef, string? FailureReason);
+/// <param name="PaidFor">Set when the payment was one Stripe had already taken for this period: what
+/// that payment was for, which is what must be recorded even if the price has moved since.</param>
+public sealed record StripeChargeOutcome(bool Succeeded, string PaymentIntentRef, string? FailureReason,
+    IReadOnlyDictionary<string, string>? PaidFor = null);
 
 /// <summary>A completed checkout, reduced to what fulfillment needs.</summary>
 public sealed record StripeCompletedCheckout(
@@ -105,7 +115,17 @@ public sealed partial class StripeGateway : IStripeGateway, IStoreStripeGateway
         _client = _options.IsConfigured ? new StripeClient(_options.SecretKey) : null;
     }
 
+    /// <summary>For tests: the real gateway over a client whose network is a stub.</summary>
+    internal StripeGateway(StripeClient client)
+    {
+        _options = new StripeOptions();
+        _client = client;
+    }
+
     public bool IsConfigured => _client is not null;
+
+    /// <summary>The metadata key a checkout for <see cref="StripeCheckoutSpec.OnlyOne"/> is found by.</summary>
+    private const string OnlyOneKey = "ih_only_one";
 
     public async Task<StripeCheckoutHandle> CreateCheckoutSessionAsync(
         StripeCheckoutSpec spec, CancellationToken ct)
@@ -122,8 +142,22 @@ public sealed partial class StripeGateway : IStripeGateway, IStoreStripeGateway
                 Name = spec.OrganizationName,
                 Description = $"IsHaunted group {spec.OrganizationId}",
                 Metadata = new() { ["organizationId"] = spec.OrganizationId.ToString() },
-            }, cancellationToken: ct);
+            },
+            // Until the first payment lands we hold no customer id, so two tabs opened one after the other
+            // used to make two customers, and the second could not see the first one's checkout. The key
+            // gives them the same customer.
+            spec.OnlyOne is null ? null : new RequestOptions
+            {
+                IdempotencyKey = $"customer-{spec.OnlyOne}-{Fingerprint([spec.OrganizationName, spec.OrganizationId.ToString()])}",
+            }, ct);
             customerId = customer.Id;
+        }
+
+        var metadata = new Dictionary<string, string>(spec.Metadata);
+        if (spec.OnlyOne is not null)
+        {
+            metadata[OnlyOneKey] = spec.OnlyOne;
+            await CloseEarlierCheckoutsAsync(customerId, spec.OnlyOne, ct);
         }
 
         var lineItems = new List<SessionLineItemOptions>
@@ -164,22 +198,89 @@ public sealed partial class StripeGateway : IStripeGateway, IStoreStripeGateway
             LineItems = lineItems,
             SuccessUrl = spec.SuccessUrl,
             CancelUrl = spec.CancelUrl,
-            Metadata = new Dictionary<string, string>(spec.Metadata),
+            Metadata = metadata,
             PaymentIntentData = new SessionPaymentIntentDataOptions
             {
                 // The card is saved so the renewal job can charge it without the person present.
                 SetupFutureUsage = "off_session",
-                Metadata = new Dictionary<string, string>(spec.Metadata),
+                Metadata = metadata,
             },
         }, cancellationToken: ct);
 
         return new StripeCheckoutHandle(session.Url, customerId);
     }
 
+    /// <summary>
+    /// Closes this customer's unpaid checkouts for the same thing, so a tab left open can't be paid as well.
+    /// </summary>
+    private async Task CloseEarlierCheckoutsAsync(string customerId, string onlyOne, CancellationToken ct)
+    {
+        var sessions = new SessionService(_client);
+        var open = await sessions.ListAsync(
+            new SessionListOptions { Customer = customerId, Status = "open", Limit = 100 }, cancellationToken: ct);
+        foreach (var earlier in open.Data.Where(s =>
+                     s.Metadata is not null && s.Metadata.TryGetValue(OnlyOneKey, out var what) && what == onlyOne))
+        {
+            try { await sessions.ExpireAsync(earlier.Id, cancellationToken: ct); }
+            catch (StripeException)
+            {
+                // Paid or closed in the moment between. If it was paid, fulfillment adds the second
+                // payment's time after the first's, so nobody pays for the same days twice.
+            }
+        }
+    }
+
+    /// <summary>Whether Stripe already holds a payment for the period being renewed, and what it came to.</summary>
+    /// <remarks>
+    /// Asked before every renewal charge. A charge that went through while recording it failed left the
+    /// period looking unpaid; the key protected it for a day at most, and not at all once the price, the
+    /// member count or the card changed.
+    /// </remarks>
+    private async Task<StripeChargeOutcome?> AlreadyTakenAsync(StripeRenewalCharge charge, CancellationToken ct)
+    {
+        var options = new PaymentIntentListOptions
+        {
+            Customer = charge.CustomerRef, Limit = 100,
+            Created = new DateRangeOptions { GreaterThanOrEqual = DateTime.UtcNow.AddDays(-60) },
+        };
+        await foreach (var intent in new PaymentIntentService(_client).ListAutoPagingAsync(options, cancellationToken: ct))
+        {
+            if (intent.Metadata is not { } facts
+                || !charge.RenewalOf!.All(k => facts.TryGetValue(k.Key, out var v) && v == k.Value)) continue;
+            if (intent.Status == "succeeded")
+                return new StripeChargeOutcome(true, intent.Id, null, facts);
+            if (intent.Status == "processing")
+                return new StripeChargeOutcome(false, intent.Id, "processing");
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// The key for a renewal: the period's own, plus the details of this charge.
+    /// </summary>
+    /// <remarks>
+    /// Stripe refuses a key sent again with anything different, so a new member, a new price or a new card
+    /// used to block every retry for a day. With the details in it, the same charge is still only made
+    /// once a day, and a changed one is a charge of its own.
+    /// </remarks>
+    private static string RenewalKey(StripeRenewalCharge charge)
+        => $"{charge.IdempotencyKey}-{Fingerprint(
+        [
+            charge.CustomerRef, charge.PaymentMethodRef,
+            charge.Total.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture), charge.Description,
+            .. charge.Metadata.OrderBy(m => m.Key, StringComparer.Ordinal).Select(m => $"{m.Key}={m.Value}"),
+        ])}";
+
+    private static string Fingerprint(IEnumerable<string> parts)
+        => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes(string.Join('\n', parts))))[..16].ToLowerInvariant();
+
     public async Task<StripeChargeOutcome> ChargeSavedCardAsync(
         StripeRenewalCharge charge, CancellationToken ct)
     {
         if (_client is null) throw new InvalidOperationException("Stripe is not configured.");
+
+        if (charge.RenewalOf is not null && await AlreadyTakenAsync(charge, ct) is { } already) return already;
 
         try
         {
@@ -198,7 +299,7 @@ public sealed partial class StripeGateway : IStripeGateway, IStoreStripeGateway
                     Description = charge.Description,
                     Metadata = new Dictionary<string, string>(charge.Metadata),
                 },
-                new RequestOptions { IdempotencyKey = charge.IdempotencyKey },
+                new RequestOptions { IdempotencyKey = charge.RenewalOf is null ? charge.IdempotencyKey : RenewalKey(charge) },
                 ct);
 
             return new StripeChargeOutcome(

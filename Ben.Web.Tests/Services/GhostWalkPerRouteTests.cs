@@ -485,4 +485,63 @@ public sealed class GhostWalkPerRouteTests
         await using var db = await w.F.CreateDbContextAsync();
         Assert.Equal(2, (await db.GhostWalkSubscriptions.SingleAsync()).Quantity);
     }
+
+    // ── Audit, 12/23/2026 ────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task Every_try_at_the_same_renewal_asks_stripe_the_same_thing()
+    {
+        // The time of the attempt used to be in the request, so Stripe refused every retry of it.
+        var w = await SeedAsync(routes: 1);
+        var sub = await SubscribeAsync(w, quantity: 1, start: DateTime.UtcNow.AddDays(-29.9));
+        await using (var db = await w.F.CreateDbContextAsync())
+        {
+            db.GhostWalkRouteChanges.Add(new GhostWalkRouteChange { Id = Guid.NewGuid(), GhostWalkSubscriptionId = sub.Id, ChangedUtc = DateTime.UtcNow.AddDays(-5), FromQuantity = 1, ToQuantity = 1, ProratedAmount = 3m, DateCreated = DateTime.UtcNow, CreatedByAppUserId = w.OwnerId });
+            await db.SaveChangesAsync();
+        }
+        var first = new RecordingGateway();
+        var second = new RecordingGateway();
+
+        await new StripeRenewalJob(w.F, first, Fulfillment(w), NullLogger<StripeRenewalJob>.Instance).RunAsync(default);
+        await using (var db = await w.F.CreateDbContextAsync())
+        {
+            // The payment went through and recording it did not: the month is still due.
+            (await db.GhostWalkSubscriptions.SingleAsync()).CurrentPeriodEnd = sub.CurrentPeriodEnd;
+            foreach (var c in db.GhostWalkRouteChanges) c.SettledUtc = null;
+            await db.SaveChangesAsync();
+        }
+        await Task.Delay(20);
+        await new StripeRenewalJob(w.F, second, Fulfillment(w), NullLogger<StripeRenewalJob>.Instance).RunAsync(default);
+
+        Assert.Equal(Assert.Single(first.Charges).Metadata, Assert.Single(second.Charges).Metadata);
+    }
+
+    [Fact]
+    public async Task A_month_that_ran_out_long_ago_is_not_charged_for()
+    {
+        var w = await SeedAsync(routes: 1);
+        await SubscribeAsync(w, quantity: 1, start: DateTime.UtcNow.AddDays(-90));
+        var gateway = new RecordingGateway();
+
+        await new StripeRenewalJob(w.F, gateway, Fulfillment(w), NullLogger<StripeRenewalJob>.Instance).RunAsync(default);
+
+        Assert.Empty(gateway.Charges);
+    }
+
+    [Fact]
+    public async Task A_subscription_paid_twice_from_two_tabs_gets_both_months()
+    {
+        var w = await SeedAsync(routes: 1);
+        var sub = await SubscribeAsync(w, quantity: 1);
+
+        await Fulfillment(w).FulfillAsync(new StripeCompletedCheckout("cs_2", "pi_2", "cus_x", "pm_x", new Dictionary<string, string>
+        {
+            [StripeFulfillmentService.CheckoutFacts.Keys.GhostWalk] = w.OrgId.ToString(),
+            [StripeFulfillmentService.CheckoutFacts.Keys.User] = w.OwnerId.ToString(),
+            [StripeFulfillmentService.CheckoutFacts.Keys.Payable] = "29",
+        }));
+
+        await using var after = await w.F.CreateDbContextAsync();
+        Assert.Equal(sub.CurrentPeriodEnd!.Value.AddMonths(1), (await after.GhostWalkSubscriptions.SingleAsync()).CurrentPeriodEnd);
+    }
 }
