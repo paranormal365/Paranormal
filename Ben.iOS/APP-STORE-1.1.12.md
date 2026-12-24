@@ -5,7 +5,7 @@ Started 12/23/2026 on branch `release/ios-1.1.12`, from develop after 1.1.11 was
 
 | | |
 |---|---|
-| Status | **Ready to try on a phone** |
+| Status | **Submitted for review 12/24/2026** |
 | Version | **1.1.12** (`MARKETING_VERSION`) |
 | Build | **25** (`CURRENT_PROJECT_VERSION`). 1.1.11 was 24. |
 | Replaces | 1.1.11 (24), released 12/17/2026 |
