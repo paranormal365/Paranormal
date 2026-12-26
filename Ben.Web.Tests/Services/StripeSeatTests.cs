@@ -172,7 +172,7 @@ public sealed class StripeSeatTests
     public async Task A_seat_charge_is_keyed_on_its_period_not_on_the_day_the_job_ran()
     {
         var factory = Db();
-        var end = DateTime.UtcNow.Date.AddDays(1);          // inside the one-day window, never today
+        var end = DateTime.UtcNow.Date.AddDays(1);          // inside the renewal window, never today
         await SeedSeatAsync(factory, SubscriptionStatus.Active, periodEnd: end);
 
         var gateway = new FakeGateway();

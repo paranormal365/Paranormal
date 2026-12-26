@@ -832,7 +832,8 @@ part-way through a month, you aren't charged that day: the days left in the mont
 go on your next monthly bill, along with the next month itself. When you retire a route, it comes off
 your subscription and the unused days in the month come off your next bill. Your Billing page shows
 what is waiting for the next bill. You can stop renewing at any time; the month you paid for runs
-out first.
+out first. Your saved card is charged up to three days before the month ends, so stop renewing before
+then if you don't want the next month.
 
 If your group was on the per-tour business plan, it was moved onto the Ghost Walk Tour subscription
 for the time it had already paid for, with the same number of routes, at no charge. The plan isn't
@@ -2719,6 +2720,10 @@ are better than what the pricing page shows, your Pricing page tells you:
 and public pages. If your group reaches one, the screen you were using tells you exactly which
 limit you hit and what your plan includes. Closed cases and retired equipment never count toward a
 limit. A larger plan raises the limit.
+
+**Your saved card is charged up to three days before your renewal date.** The new period still starts
+on that date, so you don't lose any days. If you don't want to renew, contact us at least three days
+before.
 
 **If a renewal payment doesn't go through**, your plan keeps going for two more weeks while we try
 the card again each day. The people who look after your group's billing get a message saying so,

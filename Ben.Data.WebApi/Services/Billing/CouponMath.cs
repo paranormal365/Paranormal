@@ -237,8 +237,14 @@ public static class CouponMath
     /// circumstance.</para>
     ///
     /// <para>A <c>Forever</c> coupon has null periods and never runs out, so it is never a trial
-    /// ending however free it is. One remaining period means this one is the last.</para>
+    /// ending however free it is.</para>
+    ///
+    /// <para><c>PeriodsRemaining</c> counts the free periods still to come: the first is spent when the
+    /// coupon is redeemed. So none left means this one is the last. One left was read as the last until
+    /// 12/26/2026, and the letter went out a period early while the true last one was called an ordinary
+    /// renewal. The redemption stays on file after the trial, so <paramref name="currentPeriodPrice"/>
+    /// says whether the period now ending was itself free.</para>
     /// </remarks>
-    public static bool IsLastFreePeriod(CouponRedemption redemption) =>
-        IsFreeRide(redemption) && redemption.PeriodsRemaining is 1 or 0;
+    public static bool IsLastFreePeriod(CouponRedemption redemption, decimal currentPeriodPrice) =>
+        redemption.Payable <= 0m && redemption.PeriodsRemaining is 0 && currentPeriodPrice <= 0m;
 }
