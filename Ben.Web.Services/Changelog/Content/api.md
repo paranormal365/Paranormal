@@ -33,7 +33,7 @@ it is hidden from everybody else, but still takes its number. No other sub-headi
 This stream deliberately does not repeat the website's list. A change people meet as a page
 belongs there; this is for the part underneath.
 
-## Unreleased
+## 2.10.3 · 2026-12-26
 
 - A plan's renewal is tried again properly after a price, a member count or a card changes.
 - A renewal payment that went through is always found and counted, and is never taken a second time.
