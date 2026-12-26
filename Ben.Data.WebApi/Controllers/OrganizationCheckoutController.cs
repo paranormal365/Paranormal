@@ -200,7 +200,7 @@ public sealed class OrganizationCheckoutController : OrgCmsControllerBase
             $"IsHaunted \"{tier.Name}\" — {BillableUnits.Describe(priced)}, billed {Cadence(request.Interval)}",
             SuccessUrl: $"{subscribedUrl}&how=paid",
             CancelUrl:  $"{billingUrl}?checkout=cancelled",
-            facts.ToMetadata()), ct);
+            facts.ToMetadata(), OnlyOne: $"plan-{organizationId:N}"), ct);
 
         return Ok(new StartCheckoutResponse(handle.SessionUrl, PaidWithoutCharge: false));
     }
@@ -342,7 +342,7 @@ public sealed class OrganizationCheckoutController : OrgCmsControllerBase
             $"IsHaunted Ghost Walk Tour subscription — {quantity} tour {(quantity == 1 ? "route" : "routes")}, one month, unlimited walks and guests",
             SuccessUrl: $"{billingUrl}?ghostwalk=success",
             CancelUrl:  $"{billingUrl}?ghostwalk=cancelled",
-            metadata), ct);
+            metadata, OnlyOne: $"ghostwalk-{organizationId:N}"), ct);
 
         return Ok(new StartCheckoutResponse(handle.SessionUrl, PaidWithoutCharge: false));
     }
@@ -403,7 +403,7 @@ public sealed class OrganizationCheckoutController : OrgCmsControllerBase
             new Dictionary<string, string>
             {
                 [StripeFulfillmentService.CheckoutFacts.Keys.Seat] = seat.Id.ToString(),
-            }), ct);
+            }, OnlyOne: $"seat-{seat.Id:N}"), ct);
 
         return Ok(new StartCheckoutResponse(handle.SessionUrl, PaidWithoutCharge: false));
     }

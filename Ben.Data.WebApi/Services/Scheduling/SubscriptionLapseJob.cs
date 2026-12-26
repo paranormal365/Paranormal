@@ -493,8 +493,8 @@ public sealed class SubscriptionLapseJob : IScheduledJob
                 $"{sub.Organization.Name}'s plan payment didn't go through",
                 $"The payment to renew {sub.Organization.Name}'s plan didn't go through, so your plan is "
               + $"continuing for two more weeks, until {until:MM/dd/yyyy}, while we try again each day.\n\n"
-              + "Nothing changes in the meantime. To keep the plan, check the card on your group's billing "
-              + "page. If the payment still hasn't gone through by then, the plan ends: your group keeps "
+              + "Nothing changes in the meantime. To pay now, or to use a different card, open your group's "
+              + "billing page and choose Subscribe. If the payment still hasn't gone through by then, the plan ends: your group keeps "
               + "everything it has recorded, open cases are paused, and renewing starts them again.",
                 recipients, sub.CreatedByAppUserId, ct);
         }

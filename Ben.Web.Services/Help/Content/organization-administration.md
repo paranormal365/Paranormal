@@ -2722,7 +2722,8 @@ limit. A larger plan raises the limit.
 
 **If a renewal payment doesn't go through**, your plan keeps going for two more weeks while we try
 the card again each day. The people who look after your group's billing get a message saying so,
-and your billing page shows the date. Nothing changes during those two weeks. If the payment still
+and your billing page shows the date. To pay right away, or to use a different card, choose
+**Subscribe** on the billing page. Nothing changes during those two weeks. If the payment still
 hasn't gone through by then, the plan ends. You get these two weeks once a year: a second missed
 renewal within twelve months ends the plan on its renewal date. A plan you cancel ends on the date
 you chose.

@@ -312,4 +312,18 @@ public sealed class StripeSeatTests
         Assert.Equal(5m, charge.Total);
     }
 
+    [Fact]
+    public async Task A_seat_paid_twice_from_two_tabs_gets_both_months()
+    {
+        var factory = Db();
+        var paidThrough = DateTime.UtcNow.AddDays(20);
+        var seed = await SeedSeatAsync(factory, SubscriptionStatus.Active, paidThrough);
+
+        await Fulfillment(factory).FulfillAsync(new StripeCompletedCheckout("cs_2", "pi_2", "cus_x", "pm_x",
+            new Dictionary<string, string> { [StripeFulfillmentService.CheckoutFacts.Keys.Seat] = seed.SeatId.ToString() }));
+
+        await using var after = await factory.CreateDbContextAsync();
+        var seat = await after.MemberSeatSubscriptions.SingleAsync();
+        Assert.Equal(paidThrough.AddMonths((int)seat.Interval), seat.CurrentPeriodEnd);
+    }
 }

@@ -161,6 +161,7 @@ public static class StoreOrderDeskSentences
     public const string NotPaidThroughStripe = "This order was not paid through Stripe, so it cannot be refunded here.";
     public static string StripeRefused(string reason) => $"Stripe refused the refund: {reason}";
     public const string RefundPending = "Stripe has accepted the refund and is still processing it — the order updates when it goes through.";
+    public const string RefundedAnotherWay = "Some of what this refund covers has already been refunded, so it can't be tried again. Start a new refund for whatever is left.";
     public const string NotRetryable = "Only a failed refund, or one that never reached Stripe, can be tried again.";
     public const string NoTaxToReverse = "There's no sales tax filing to reverse for this refund.";
 }

@@ -31,6 +31,10 @@ it is hidden from everybody else, but still takes its number. No other sub-headi
 1.0.0 holds everything up to going live, summarized rather than listed: the site was not yet open, and a
 day-by-day account of building it would say nothing to anyone using it now.
 
+## 2.23.8 · 2026-12-26
+
+- When a plan's renewal payment doesn't go through, the billing page says how to pay right away or use a different card.
+
 ## 2.23.7 · 2026-12-17
 
 - A security update from Microsoft is applied to the site.

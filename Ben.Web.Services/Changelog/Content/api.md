@@ -33,6 +33,20 @@ it is hidden from everybody else, but still takes its number. No other sub-headi
 This stream deliberately does not repeat the website's list. A change people meet as a page
 belongs there; this is for the part underneath.
 
+## 2.10.3 · 2026-12-26
+
+- A plan's renewal is tried again properly after a price, a member count or a card changes.
+- A renewal payment that went through is always found and counted, and is never taken a second time.
+- A renewal is tried before a plan is ended for not being paid.
+- Two checkout pages open for the same plan, seat or tour subscription: opening the second closes the first. If both
+  are paid anyway, the second payment adds its time to the end.
+- A Ghost Walk Tour subscription whose payment keeps failing stops being tried after two weeks, and the months missed
+  are not charged for later.
+
+### Administration
+
+- A failed store refund can't be tried again once what it covers has been refunded another way.
+
 ## 2.10.2 · 2026-12-23
 
 - Somebody who has cleared their display name is shown by their @name wherever other people see them.
