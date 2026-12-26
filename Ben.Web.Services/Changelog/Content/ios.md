@@ -27,7 +27,7 @@ and ideas behind running the site, goes under a `### Administration` sub-heading
 after the lines everybody reads. Only SuperAdmins see those lines. A version with nothing else in
 it is hidden from everybody else, but still takes its number. No other sub-heading is read.
 
-## 1.1.12
+## 1.1.12 · 2026-12-24
 
 - If the app closes in the middle of a session, or the phone's battery dies, what you recorded is
   there when you open the app again: your marks, photos and video, and the sound. Sound and video
