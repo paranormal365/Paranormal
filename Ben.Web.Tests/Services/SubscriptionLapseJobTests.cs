@@ -140,7 +140,7 @@ public sealed class SubscriptionLapseJobTests
     public async Task A_trial_ending_says_so_and_names_the_price()
     {
         var w = await SeedAsync(periodEnd: DateTime.UtcNow.AddDays(10));
-        await GiveTrialAsync(w, payable: 0m, periodsRemaining: 1, price: 49m);
+        await GiveTrialAsync(w, payable: 0m, periodsRemaining: 0, price: 49m);
 
         await Job(w.F).RunAsync(default);
 
@@ -167,6 +167,42 @@ public sealed class SubscriptionLapseJobTests
     }
 
     /// <summary>
+    /// A notice names the day the card is charged when one will be, and only then. A trial with a card
+    /// saved used to be told it would not be charged (12/26/2026).
+    /// </summary>
+    [Theory]
+    [InlineData(10, true, false, null, true)]    // two-week notice
+    [InlineData(5, true, false, null, true)]     // one-week notice
+    [InlineData(10, true, false, 0, true)]       // the free trial ends, with a card saved
+    [InlineData(10, true, false, 1, false)]      // the next period is free too
+    [InlineData(10, true, true, null, false)]    // renewal turned off
+    [InlineData(10, false, false, 0, false)]     // no card
+    public async Task A_notice_says_when_the_card_is_charged(
+        int daysLeft, bool card, bool canceled, int? freePeriodsLeft, bool says)
+    {
+        var end = DateTime.UtcNow.AddDays(daysLeft);
+        var w = await SeedAsync(periodEnd: end);
+        if (freePeriodsLeft is { } left) await GiveTrialAsync(w, payable: 0m, periodsRemaining: left);
+        await using (var db = await w.F.CreateDbContextAsync())
+        {
+            var sub = await db.OrganizationSubscriptions.SingleAsync();
+            sub.ProviderName = "Stripe";
+            sub.CancelAtPeriodEnd = canceled;
+            if (card) (sub.ProviderCustomerRef, sub.ProviderPaymentMethodRef) = ("cus_fake", "pm_fake");
+            await db.SaveChangesAsync();
+        }
+
+        await Job(w.F).RunAsync(default);
+
+        await using var after = await w.F.CreateDbContextAsync();
+        var bodies = await after.UserMessages.Select(m => m.MessageBody!).ToListAsync();
+        Assert.NotEmpty(bodies);
+        var line = $"charge your saved card on or after {end.AddDays(-3):MM/dd/yyyy}";
+        Assert.All(bodies, b => Assert.Equal(says, b.Contains(line)));
+        if (says) Assert.All(bodies, b => Assert.DoesNotContain("will not be charged", b));
+    }
+
+    /// <summary>
     /// A trial with periods still to run is not ending, so it gets the ordinary notice.
     /// </summary>
     /// <remarks>
@@ -177,12 +213,29 @@ public sealed class SubscriptionLapseJobTests
     public async Task A_trial_with_periods_left_is_not_treated_as_ending()
     {
         var w = await SeedAsync(periodEnd: DateTime.UtcNow.AddDays(10));
-        await GiveTrialAsync(w, payable: 0m, periodsRemaining: 2);
+        await GiveTrialAsync(w, payable: 0m, periodsRemaining: 1);   // one more free month to come
 
         await Job(w.F).RunAsync(default);
 
         var body = await LatestNoticeBodyAsync(w);
         Assert.DoesNotContain("free trial", body);
+    }
+
+    /// <summary>The coupon stays on file after the trial. A paid month's end is an ordinary renewal.</summary>
+    [Fact]
+    public async Task A_paid_period_after_a_trial_is_an_ordinary_renewal()
+    {
+        var w = await SeedAsync(periodEnd: DateTime.UtcNow.AddDays(10));
+        await GiveTrialAsync(w, payable: 0m, periodsRemaining: 0);
+        await using (var db = await w.F.CreateDbContextAsync())
+        {
+            (await db.OrganizationSubscriptions.SingleAsync()).PriceAtPeriodStart = 49m;
+            await db.SaveChangesAsync();
+        }
+
+        await Job(w.F).RunAsync(default);
+
+        Assert.DoesNotContain("free trial", await LatestNoticeBodyAsync(w));
     }
 
     /// <summary>
@@ -192,7 +245,7 @@ public sealed class SubscriptionLapseJobTests
     public async Task A_partial_discount_is_not_a_trial()
     {
         var w = await SeedAsync(periodEnd: DateTime.UtcNow.AddDays(10));
-        await GiveTrialAsync(w, payable: 20m, periodsRemaining: 1);
+        await GiveTrialAsync(w, payable: 20m, periodsRemaining: 0);
 
         await Job(w.F).RunAsync(default);
 
@@ -217,7 +270,7 @@ public sealed class SubscriptionLapseJobTests
             db.CouponRedemptions.Add(new CouponRedemption
             {
                 Id = Guid.NewGuid(), CouponId = Guid.NewGuid(), CouponCodeId = Guid.NewGuid(),
-                OrganizationId = w.OrgId, PeriodsRemaining = 1,
+                OrganizationId = w.OrgId, PeriodsRemaining = 0,
                 RedeemedAtUtc = DateTime.UtcNow.AddMonths(-3),
                 ListPrice = 49m, Discount = 49m, Payable = 0m,
                 DateCreated = DateTime.UtcNow, CreatedByAppUserId = w.OwnerId,
@@ -934,7 +987,7 @@ public sealed class SubscriptionLapseJobTests
         db.CouponRedemptions.Add(new CouponRedemption
         {
             Id = Guid.NewGuid(), CouponId = Guid.NewGuid(), CouponCodeId = Guid.NewGuid(),
-            OrganizationId = w.OrgId, PeriodsRemaining = 1,
+            OrganizationId = w.OrgId, PeriodsRemaining = 0,
             RedeemedAtUtc = DateTime.UtcNow.AddMonths(-3),
             ListPrice = 49m, Discount = 49m, Payable = 0m,
             DateCreated = DateTime.UtcNow, CreatedByAppUserId = w.OwnerId,

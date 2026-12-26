@@ -38,6 +38,8 @@ belongs there; this is for the part underneath.
 - A plan's renewal is tried again properly after a price, a member count or a card changes.
 - A renewal payment that went through is always found and counted, and is never taken a second time.
 - A renewal is tried before a plan is ended for not being paid.
+- Saved cards are charged up to three days before a renewal date instead of one, so a declined card is tried more times. The new period still starts on the same date.
+- The reminder that a free trial is ending goes out in the trial's last month, not the month before.
 - Two checkout pages open for the same plan, seat or tour subscription: opening the second closes the first. If both
   are paid anyway, the second payment adds its time to the end.
 - A Ghost Walk Tour subscription whose payment keeps failing stops being tried after two weeks, and the months missed
