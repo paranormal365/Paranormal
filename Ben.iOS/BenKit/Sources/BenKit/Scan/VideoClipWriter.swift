@@ -40,6 +40,8 @@ public final class VideoClipWriter: @unchecked Sendable {
     public init(url: URL, width: Int, height: Int, turn: PictureTurn, averageBitRate: Int = 8_000_000) throws {
         try? FileManager.default.removeItem(at: url)
         writer = try AVAssetWriter(outputURL: url, fileType: .mov)
+        // The file can be played up to its last ten seconds even if the app closes before `finish`.
+        writer.movieFragmentInterval = CMTime(seconds: 10, preferredTimescale: 600)
         input = AVAssetWriterInput(mediaType: .video, outputSettings: [
             AVVideoCodecKey: AVVideoCodecType.h264,
             AVVideoWidthKey: width,

@@ -778,11 +778,14 @@ struct UploadSessionView: View {
 
             // The whole bundle landed, so every recording in it did. Marked one by one because
             // that is what the screen lists and what the store remembers per file.
+            var whole: Set<UUID> = []
             for capture in captures where chosen.contains(capture.id) {
                 guard progress[capture.id] == .sending else { continue }
                 progress[capture.id] = .sent
-                store.markFileUploaded(capture.id, in: sessionId)
+                // Cut shorter or made smaller: the full recording is still only on this phone.
+                if substitutes[capture.relativePath] == nil { whole.insert(capture.id) }
             }
+            store.recordSent(whole: whole, replacing: window == nil, in: sessionId)
             finished = true
             captures = store.captures(for: sessionId)
             // Only offered when there is genuinely nothing left to lose.

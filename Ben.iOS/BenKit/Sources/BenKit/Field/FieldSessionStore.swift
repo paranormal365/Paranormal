@@ -36,6 +36,11 @@ public final class FieldSessionStore {
     /// and the app can hand it either the real sensors or the fake ones.
     private var makeSensors: @Sendable () -> SensorSuite = { SensorSuite() }
 
+    /// Why the session just stopped could not be saved. It stays `active`, so Stop can be tried again.
+    private var savingFailure: String?
+    /// Interrupted sessions are put back together once each time the app opens.
+    private var hasRecovered = false
+
     private let database: FieldSessionDatabase?
     public let files: SessionFileStore
     private let deviceModel: String
@@ -115,20 +120,33 @@ public final class FieldSessionStore {
     /// Stops the instruments and records what the session ended up holding.
     public func deactivate() async {
         guard let session = active else { return }
-        let id = session.sessionId
 
         // END FIRST, then read what the session holds. Ending closes any open recording, and
         // closing it ADDS a capture — so reading the list beforehand persisted everything
         // except the recording somebody had just been making.
         await session.end()
 
+        do {
+            try keep(session)
+            active = nil
+            savingFailure = nil
+        } catch {
+            // Said by whoever ended it: `endSession` throws this. The session stays here and stays
+            // marked as recording, so Stop can be tried again, and if the app closes first the
+            // next launch puts it back together from its readings.
+            savingFailure = RecordingSpace.reason(error)
+        }
+        load()
+    }
+
+    /// Writes what a session ended up holding into its row.
+    private func keep(_ session: ActiveFieldSession) throws {
+        guard let context else { throw FieldSessionError.unavailable }
+        let id = session.sessionId
         let markers = session.markers
         let captures = session.captures
         let readings = session.readingCount
-        active = nil
-
-        guard let context else { return }
-        if let row = try? fetch(id, in: context) {
+        if let row = try fetch(id, in: context) {
             row.readingCount = readings
             row.markerCount = markers.count
             row.captureCount = captures.count
@@ -160,9 +178,8 @@ public final class FieldSessionStore {
                 context.insert(stored)
                 stored.session = row
             }
-            try? context.save()
+            try context.save()
         }
-        load()
     }
 
     // ── Reading ───────────────────────────────────────────────────────────────
@@ -467,6 +484,29 @@ public final class FieldSessionStore {
         load()
     }
 
+    /// Records which recordings reached the server exactly as they are on this phone.
+    ///
+    /// Only those count as safe to delete here. A recording that was cut shorter or sent at a
+    /// smaller size used to be counted too, so "Delete the recordings" could delete the only full
+    /// copy (12/23/2026).
+    ///
+    /// - Parameter replacing: true when the whole session was sent, which replaces what the server
+    ///   held for it: a recording that went whole last time and smaller this time is no longer
+    ///   there in full. A cut-out part is kept beside the session, so it takes nothing away.
+    public func recordSent(whole: Set<UUID>, replacing: Bool, in sessionId: UUID) {
+        guard let context, let session = try? fetch(sessionId, in: context) else { return }
+        for capture in session.captures {
+            if whole.contains(capture.id) {
+                capture.uploadedAt = now()
+                capture.uploadProblem = nil
+            } else if replacing {
+                capture.uploadedAt = nil
+            }
+        }
+        try? context.save()
+        load()
+    }
+
     /// True when the document AND every file this session holds are on the server — which is the
     /// only condition under which deleting the local copies loses nothing.
     public func isFullyUploaded(_ id: UUID) -> Bool {
@@ -632,6 +672,9 @@ public final class FieldSessionStore {
 
     public func endSession(_ id: UUID) async throws {
         if active?.sessionId == id { await deactivate() }
+        if active?.sessionId == id {
+            throw FieldSessionError.notSaved(savingFailure ?? "this phone couldn't write the file.")
+        }
         guard let context else { throw FieldSessionError.unavailable }
         guard let session = try fetch(id, in: context) else { return }
         session.endedAt = now()
@@ -676,22 +719,82 @@ public final class FieldSessionStore {
     /// phone died, the system reclaimed memory, somebody force-quit. Its log is recovered, and
     /// it is closed as INTERRUPTED with no `endedAt`, because the honest answer to "when did it
     /// stop" is that nobody knows. Pretending it ended at relaunch would invent a fact.
+    ///
+    /// Then its marks, photos, video and sound are put back in its list (`SessionRecovery`), and
+    /// so are those of any session interrupted before the app did this. Once each launch, and never
+    /// for a session being recorded: on an iPad a second window asks too.
     public func recoverInterruptedSessions() async {
-        guard let context else { return }
-        let descriptor = FetchDescriptor<FieldSession>(
-            predicate: #Predicate { $0.outcomeRaw == "recording" })
-        guard let stranded = try? context.fetch(descriptor), !stranded.isEmpty else {
-            load(); return
-        }
-
-        for session in stranded {
-            let log = ReadingLog(fileURL: files.readingLogURL(for: session.id))
-            let survived = (try? await log.recover()) ?? session.readingCount
-            session.readingCount = survived
-            session.outcome = .interrupted
-        }
+        guard let context, !hasRecovered else { load(); return }
+        hasRecovered = true
+        // Everything here was left by the last launch, so it is decided before anything is awaited.
+        let running = active?.sessionId
+        let rows = ((try? context.fetch(FetchDescriptor<FieldSession>())) ?? [])
+            .filter { $0.id != running && $0.importedAt == nil && $0.outcome != .pending }
+        let stranded = rows.filter { $0.outcome == .recording }.map(\.id)
+        for row in rows where row.outcome == .recording { row.outcome = .interrupted }
         try? context.save()
-        activeSessionId = nil
+        load()
+
+        let broken = rows.filter { row in
+            stranded.contains(row.id) || SessionRecovery.hasUnfinished(files, row.id)
+                || (row.outcome == .interrupted
+                    && !FileManager.default.fileExists(atPath: files.recoveredFlag(for: row.id).path))
+        }.map(\.id)
+        for id in broken { await putBackTogether(id) }
+        load()
+    }
+
+    private func putBackTogether(_ id: UUID) async {
+        let files = files
+        let survived = try? await ReadingLog(fileURL: files.readingLogURL(for: id)).recover()
+        let found = await Task.detached(priority: .userInitiated) {
+            await SessionRecovery.gather(files, id)
+        }.value
+
+        // Fetched after the wait: the session may have been deleted during it.
+        guard let context, let row = try? fetch(id, in: context) else {
+            try? files.delete(sessionId: id)
+            return
+        }
+        if survived != nil { row.readingCount = found.readingCount }
+        if row.baselineEmfMicrotesla == nil { row.baselineEmfMicrotesla = found.baselines.magneticMicrotesla }
+        if row.baselineSoundDbfs == nil { row.baselineSoundDbfs = found.baselines.soundDbfs }
+
+        // The readings carry a mark's time to the millisecond, so that is how closely it is matched.
+        let marks = row.markers.map { (at: $0.at, kind: $0.kind, note: $0.note) }
+        let newMarks = found.markers.filter { marker in
+            !marks.contains { $0.kind == marker.kind && $0.note == marker.note
+                && abs($0.at.timeIntervalSince(marker.at)) < 0.002 }
+        }
+        for marker in newMarks {
+            let stored = FieldMarker(
+                id: marker.id, at: marker.at, kind: marker.kind, note: marker.note,
+                audioFilename: marker.audioFilename, audioOffsetSeconds: marker.audioOffsetSeconds,
+                emfMicrotesla: marker.magneticMicrotesla, soundDbfs: marker.soundDbfs,
+                latitude: marker.latitude, longitude: marker.longitude, room: marker.room)
+            context.insert(stored)
+            stored.session = row
+        }
+        let paths = Set(row.captures.map(\.relativePath))
+        let newCaptures = found.captures.filter { !paths.contains($0.facts.relativePath) }
+        for capture in newCaptures {
+            let facts = capture.facts
+            let stored = FieldCapture(
+                at: facts.at, kind: facts.kind, relativePath: facts.relativePath,
+                byteCount: capture.byteCount, durationSeconds: facts.durationSeconds,
+                latitude: facts.latitude, longitude: facts.longitude,
+                headingDegrees: facts.headingDegrees, room: facts.room)
+            context.insert(stored)
+            stored.session = row
+        }
+        row.markerCount = marks.count + newMarks.count
+        row.captureCount = paths.count + newCaptures.count
+        do {
+            try context.save()
+            try? Data().write(to: files.recoveredFlag(for: id))
+        } catch {
+            // Not marked as done, so the next launch tries again.
+        }
         load()
     }
 
@@ -767,6 +870,7 @@ public final class FieldSessionStore {
         if let session = try fetch(id, in: context) { context.delete(session) }
         try context.save()
         try? files.delete(sessionId: id)
+        if active?.sessionId == id { active = nil }
         if activeSessionId == id { activeSessionId = nil }
         load()
     }
@@ -831,6 +935,9 @@ public enum FieldSessionError: Error, LocalizedError, Equatable {
     /// it as interrupted. Nothing was said, and the bar sat on "not started" for ever.
     case cannotStart(FieldSessionOutcome)
 
+    /// Stop was pressed and what the session holds could not be written, with why.
+    case notSaved(String)
+
     /// Start was pressed on a session this device no longer has.
     case sessionMissing
 
@@ -852,6 +959,9 @@ public enum FieldSessionError: Error, LocalizedError, Equatable {
     public var errorDescription: String? {
         switch self {
         case .unavailable: "Field sessions can't be stored on this device."
+        case .notSaved(let why):
+            "This session couldn't be saved: \(why) Free up some space on this phone and tap Stop again. "
+            + "Its recordings are still here."
         case .sessionMissing: "That session isn't on this phone any more."
         case .alreadyOnThisPhone(let title):
             "\"\(title)\" is already on this phone. Delete that copy first if you want this one instead."

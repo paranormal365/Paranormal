@@ -19,15 +19,26 @@ import os
 /// 3. **The length reported.** A recording was listed with the time it was open, not the sound it
 ///    held, so the review could place minutes of "recording" over a file of a few seconds and
 ///    play nothing. `close()` reports the sound actually in the file.
+///
+/// **The safety copy (12/23/2026).** An m4a only gets its index when it is closed, so if the app
+/// closes or the phone dies mid-recording the whole file is unreadable, not just its last seconds.
+/// The same sound is therefore also written as plain AAC, which can be read up to wherever it
+/// stopped. It is deleted when the recording closes properly; otherwise `SessionRecovery` makes the
+/// recording from it the next time the app opens.
 public final class SessionAudioWriter: @unchecked Sendable {
     private static let log = Logger(subsystem: "com.ishaunted.ios", category: "microphone")
 
     private let lock = NSLock()
     private var file: AVAudioFile?
+    private var safety: AVAudioFile?
+    private let url: URL
+    private let safetyURL: URL?
+    private let onFailure: (@Sendable (String) -> Void)?
     private var converter: AVAudioConverter?
     private var framesWritten: Int64 = 0
     /// Buffers that could not be written, kept for the log.
     private var failures = 0
+    private var failuresInARow = 0
 
     public let startedAt: Date
     /// The format the file is written in: float samples at the microphone's rate when it opened.
@@ -37,7 +48,8 @@ public final class SessionAudioWriter: @unchecked Sendable {
 
     /// Opens `url` for writing, in the microphone's `inputFormat` (one or two channels).
     public init(url: URL, inputFormat: AVAudioFormat, startedAt: Date = Date(),
-                gain: Float = RecordingGain.linear) throws {
+                gain: Float = RecordingGain.linear, safetyCopy: URL? = nil,
+                onFailure: (@Sendable (String) -> Void)? = nil) throws {
         let settings: [String: Any] = [
             AVFormatIDKey: kAudioFormatMPEG4AAC,
             AVSampleRateKey: inputFormat.sampleRate,
@@ -49,6 +61,29 @@ public final class SessionAudioWriter: @unchecked Sendable {
         format = created.processingFormat
         self.startedAt = startedAt
         self.gain = gain
+        self.url = url
+        self.onFailure = onFailure
+        safetyURL = safetyCopy
+        if let safetyCopy {
+            // Best effort: a recording is never refused because its safety copy couldn't be made.
+            try? FileManager.default.createDirectory(at: safetyCopy.deletingLastPathComponent(),
+                                                     withIntermediateDirectories: true)
+            safety = try? AVAudioFile(forWriting: safetyCopy, settings: settings)
+        }
+    }
+
+    /// Writes to the recording, and to the safety copy beside it. A safety copy that fails is
+    /// given up on without a word: the recording itself is what matters.
+    private func put(_ buffer: AVAudioPCMBuffer, in file: AVAudioFile) throws {
+        do { try safety?.write(from: buffer) } catch { safety = nil }
+        try file.write(from: buffer)
+    }
+
+    private func failed(_ reason: String) {
+        failures += 1
+        failuresInARow += 1
+        // A fifth of a second's worth: one odd buffer is not a recording that has stopped saving.
+        if failuresInARow == 5 { onFailure?(reason) }
     }
 
     /// How much sound has been written so far.
@@ -63,7 +98,8 @@ public final class SessionAudioWriter: @unchecked Sendable {
         guard let file else { return }
 
         guard let ready = conformed(buffer) else {
-            failures += 1
+            // An empty buffer holds nothing to lose.
+            if buffer.frameLength > 0 { failed("the microphone's sound couldn't be read.") }
             Self.log.error("A buffer couldn't be converted to the recording's format.")
             return
         }
@@ -75,10 +111,11 @@ public final class SessionAudioWriter: @unchecked Sendable {
         if owed > 0 { framesWritten += writeSilence(owed, to: file) }
 
         do {
-            try file.write(from: ready)
+            try put(ready, in: file)
             framesWritten += Int64(ready.frameLength)
+            failuresInARow = 0
         } catch {
-            failures += 1
+            failed(RecordingSpace.reason(error))
             Self.log.error("A buffer couldn't be written: \(error.localizedDescription, privacy: .public)")
         }
     }
@@ -87,10 +124,25 @@ public final class SessionAudioWriter: @unchecked Sendable {
     /// many seconds of sound it holds. Nothing is written after this.
     @discardableResult
     public func close() -> TimeInterval {
+        let seconds = finish()
+        // Only once the finished file is known to open: until then the safety copy is the sound.
+        if let safetyURL, seconds == 0 || Self.opens(url) {
+            try? FileManager.default.removeItem(at: safetyURL)
+        }
+        return seconds
+    }
+
+    /// Whether a sound file can be opened and has sound in it.
+    static func opens(_ url: URL) -> Bool {
+        ((try? AVAudioFile(forReading: url))?.length ?? 0) > 0
+    }
+
+    private func finish() -> TimeInterval {
         lock.lock(); defer { lock.unlock() }
         guard let file else { return 0 }
         let frames = max(file.length, framesWritten)
         self.file = nil
+        safety = nil
         converter = nil
         if failures > 0 {
             Self.log.error("\(self.failures) buffers couldn't be written to this recording.")
@@ -165,7 +217,7 @@ public final class SessionAudioWriter: @unchecked Sendable {
         var written: Int64 = 0
         while remaining > 0 {
             zeros.frameLength = AVAudioFrameCount(min(Int64(piece), remaining))
-            do { try file.write(from: zeros) } catch { break }
+            do { try put(zeros, in: file) } catch { break }
             written += Int64(zeros.frameLength)
             remaining -= Int64(zeros.frameLength)
         }

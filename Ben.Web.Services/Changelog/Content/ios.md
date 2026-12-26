@@ -27,6 +27,20 @@ and ideas behind running the site, goes under a `### Administration` sub-heading
 after the lines everybody reads. Only SuperAdmins see those lines. A version with nothing else in
 it is hidden from everybody else, but still takes its number. No other sub-heading is read.
 
+## 1.1.12 · 2026-12-24
+
+- If the app closes in the middle of a session, or the phone's battery dies, what you recorded is
+  there when you open the app again: your marks, photos and video, and the sound. Sound and video
+  are kept up to the last few seconds. Before, only the readings were kept.
+- Photos and finished recordings from sessions that were interrupted in earlier versions are added
+  back to those sessions, if they're still on your phone.
+- When a call or another app takes the microphone, sound starts again by itself as soon as it can,
+  and the session says sound isn't being recorded until then.
+- A session warns you when the phone is running out of space, or when something can't be saved.
+- After sending a session, the app offers to delete its recordings from your phone only when all of
+  them were sent in full. Before, it could offer to when some were sent shorter or smaller.
+- Taking a photo just as the camera is starting no longer closes the app.
+
 ## 1.1.11 · 2026-12-17
 
 - Turning the person map off while a session records no longer freezes the app and closes it. The
