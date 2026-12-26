@@ -228,11 +228,23 @@ public sealed class SubscriptionLapseJob : IScheduledJob
             // reassurance and then meet a first invoice, which is being misled by us rather than
             // surprised by circumstance. Ben called this "the moment the relationship is won or
             // lost", so it is worth the extra query to say the true thing.
-            var trialEnding = await db.CouponRedemptions.AsNoTracking()
+            var redemption = await db.CouponRedemptions.AsNoTracking()
                 .Where(r => r.OrganizationId == sub.OrganizationId)
                 .OrderByDescending(r => r.RedeemedAtUtc)
-                .FirstOrDefaultAsync(ct) is { } redemption
-                && CouponMath.IsLastFreePeriod(redemption);
+                .FirstOrDefaultAsync(ct);
+            var trialEnding = redemption is not null && CouponMath.IsLastFreePeriod(redemption, sub.PriceAtPeriodStart);
+
+            // The card is charged up to three days before the date (Ben, 12/26/2026), so whoever is
+            // deciding whether to stop has to hear that day too. Not said when no card will be charged:
+            // none saved, the renewal turned off, or the next period free.
+            var nextIsFree = redemption is not null && CouponMath.IsFreeRide(redemption);
+            var cardIsCharged = sub is { ProviderName: "Stripe", CancelAtPeriodEnd: false,
+                                         ProviderCustomerRef: not null, ProviderPaymentMethodRef: not null }
+                             && !nextIsFree;
+            var chargedFrom = end - Billing.StripeIntegration.StripeRenewalJob.RenewalWindow;
+            var cardLine = !cardIsCharged ? "" :
+                $"\n\nWe'll charge your saved card on or after {chargedFrom:MM/dd/yyyy}. If you don't want "
+              + "to renew, contact us before then.";
 
             // What they will actually pay. Named, because "your trial is ending" without a number
             // makes the reader go looking, and a price found by hunting feels like one that was
@@ -250,8 +262,10 @@ public sealed class SubscriptionLapseJob : IScheduledJob
                       + $"After that, keeping the plan you are on costs {priceLine}. Nothing "
                       + "changes about how the site works — the only change is that it starts "
                       + "being billed.\n\n"
-                      + "If you would rather not continue, you do not have to do anything, and "
-                      + "you will not be charged. Your group keeps read access to everything, but "
+                      + (cardIsCharged
+                            ? "If you would rather not continue, your group keeps read access to everything, but "
+                            : "If you would rather not continue, you do not have to do anything, and "
+                              + "you will not be charged. Your group keeps read access to everything, but ")
                       + "nothing new can be added and open cases are paused for your clients."
                     : $"Your group's paid period ends on {end:MM/dd/yyyy}.\n\n"
                       + "Renewing before then keeps everything exactly as it is. If the period "
@@ -260,7 +274,7 @@ public sealed class SubscriptionLapseJob : IScheduledJob
 
                 // Posted as well as shown. A plan about to lapse is the notice a group most needs
                 // while they are NOT on the site — by the time they next sign in, it has lapsed.
-                await _messages.SendAsync(subject, body + unpublishWarning,
+                await _messages.SendAsync(subject, body + cardLine + unpublishWarning,
                     recipients, sub.CreatedByAppUserId, ct, MailKinds.SubscriptionLapsing);
 
                 // Saved immediately, not after the loop (2026-09-17 audit). The mail commits in
@@ -295,7 +309,7 @@ public sealed class SubscriptionLapseJob : IScheduledJob
                           + "date passes their cases will be paused, and they will be offered the "
                           + "choice of another organization. That news should come from you "
                           + "before it comes from the platform.")
-                  + unpublishWarning,
+                  + cardLine + unpublishWarning,
                     recipients, sub.CreatedByAppUserId, ct);
 
                 sub.OneWeekNoticeSentForPeriodEnd = end;

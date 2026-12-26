@@ -43,6 +43,7 @@ final class SessionVideoRecorder {
             busy = true
             defer { busy = false }
             do {
+                camera.clipFolder = files.unfinishedDirectory(for: session.sessionId)
                 try camera.startClip(withSound: false)
                 isRecording = true
                 problem = nil

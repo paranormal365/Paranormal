@@ -38,4 +38,33 @@ final class FieldKitRealMicrophoneUITests: XCTestCase {
                       || app.staticTexts["audio-001.m4a"].waitForExistence(timeout: 5),
                       "the sound recorded before and after the setting changed should be kept")
     }
+
+    /// The app closing in the middle of a session (12/23/2026): everything recorded up to then used
+    /// to be missing from the session, and the sound file could not be opened. `terminate` ends the
+    /// app as a crash does, with nothing given the chance to finish.
+    func testASessionTheAppClosedDuringKeepsItsSoundAndMarks() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+
+        XCTAssertTrue(AppNavigator.openSection("Paranormal", in: app))
+        AppNavigator.startNewSession(in: app)
+        XCTAssertTrue(app.buttons["confirm-start-session"].waitForExistence(timeout: 15))
+        app.buttons["confirm-start-session"].tap()
+        XCTAssertTrue(app.buttons["start-recording"].waitForExistence(timeout: 15))
+        app.buttons["start-recording"].tap()
+        XCTAssertTrue(app.buttons["toggle-audio-recording"].waitForExistence(timeout: 20))
+        sleep(12)
+        app.terminate()
+
+        app.launch()
+        XCTAssertTrue(AppNavigator.openSection("Paranormal", in: app))
+        let row = app.descendants(matching: .any).matching(
+            NSPredicate(format: "label CONTAINS[c] 'interrupted'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 20), "the session should be listed as interrupted")
+        row.tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'audio'"))
+                        .firstMatch.waitForExistence(timeout: 20),
+                      "the sound recorded before the app closed should be in the session")
+    }
 }

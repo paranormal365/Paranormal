@@ -17,6 +17,8 @@ struct MicrophoneHandoverTests {
         /// How many times the microphone was handed over and taken back on purpose.
         private(set) var released = 0
         private(set) var reclaimed = 0
+        /// Set while something else has the microphone, so it can't be started.
+        var refusal: AudioRecordingError?
         private let feed: AsyncStream<AudioRecordingEvent>
         private let sink: AsyncStream<AudioRecordingEvent>.Continuation
 
@@ -31,6 +33,7 @@ struct MicrophoneHandoverTests {
         var isRecording: Bool { get async { !files.isEmpty } }
 
         func beginRecording(to url: URL) async throws {
+            if let refusal { throw refusal }
             try Data(count: 8_192).write(to: url)
             files.append(url)
         }
@@ -102,6 +105,73 @@ struct MicrophoneHandoverTests {
         #expect(session.recording != nil, "the session did not start recording again")
         #expect(recorder.files.count == 2, "the second clip went to a file of its own")
         #expect(recorder.files[0] != recorder.files[1])
+    }
+
+    /// A call that is still going when the microphone says it is back, or that ends without a word:
+    /// trying once and giving up left the rest of the night silent (12/23/2026).
+    @Test func soundIsTriedAgainUntilItStarts() async throws {
+        let recorder = InterruptibleRecorder()
+        let (session, _, root) = makeSession(recorder)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        await session.begin()
+        await session.startSession(at: Date())
+        #expect(session.warnings.allSatisfy { !$0.hasPrefix("Sound isn't") })
+        recorder.refusal = .microphoneUnavailable
+        recorder.microphoneTaken()
+        await settle()
+        #expect(session.isSoundPaused)
+        #expect(session.warnings.contains { $0.hasPrefix("Sound isn't being recorded") })
+
+        recorder.microphoneReturned()
+        await settle()
+        #expect(session.isSoundPaused, "it said it was back, and it wasn't")
+
+        recorder.refusal = nil
+        await session.retrySoundIfPaused()
+        #expect(session.recording != nil)
+        #expect(!session.isSoundPaused)
+        #expect(session.recordingProblem == nil)
+        #expect(session.warnings.allSatisfy { !$0.hasPrefix("Sound isn't") })
+        await session.end()
+    }
+
+    @Test func soundThatWouldNotStartAtStartIsTriedAgain() async throws {
+        let recorder = InterruptibleRecorder()
+        let (session, _, root) = makeSession(recorder)
+        defer { try? FileManager.default.removeItem(at: root) }
+        recorder.refusal = .microphoneUnavailable
+        await session.begin()
+        await session.startSession(at: Date())
+        #expect(session.isSoundPaused)
+        recorder.refusal = nil
+        await session.appReturned()
+        #expect(session.recording != nil)
+        await session.end()
+    }
+
+    /// Stopping the sound is somebody's choice, and a refused microphone is changed in Settings:
+    /// neither is something to keep trying.
+    @Test func soundSomebodyStoppedOrRefusedIsNotTriedAgain() async throws {
+        let recorder = InterruptibleRecorder()
+        let (session, _, root) = makeSession(recorder)
+        defer { try? FileManager.default.removeItem(at: root) }
+        await session.begin()
+        await session.startSession(at: Date())
+        recorder.refusal = .microphoneUnavailable
+        recorder.microphoneTaken()
+        await settle()
+        await session.stopRecording()
+        #expect(!session.isSoundPaused)
+        recorder.refusal = nil
+        await session.retrySoundIfPaused()
+        #expect(session.recording == nil)
+
+        recorder.refusal = .microphoneRefused
+        await session.startRecording()
+        #expect(session.microphoneRefused)
+        #expect(!session.isSoundPaused)
+        await session.end()
     }
 
     /// A session that has ended is finished, whatever the microphone does afterwards.

@@ -282,7 +282,7 @@
                             <strong>@walk.CurrentPeriodEnd?.ToString("MM/dd/yyyy")</strong>.
                             @(walk.CancelAtPeriodEnd
                                 ? "It won't renew, so it ends then."
-                                : $"It renews monthly at {BenMoney.Format(walk.MonthlyPrice * walk.RoutesPaid)} plus tax.")
+                                : $"It renews monthly at {BenMoney.Format(walk.MonthlyPrice * walk.RoutesPaid)} plus tax. Your saved card is charged up to 3 days before that date.")
                         </p>
                         @if (walk.PendingOnNextBill != 0m)
                         {
@@ -437,7 +437,7 @@
                         <span class="badge bg-success me-2">Active</span>
                         $@seat.PriceAtStart.ToString("0.00")/@(seat.Interval == BillingInterval.Yearly ? "year" : "month"),
                         paid through <strong>@(seat.CurrentPeriodEnd?.ToString("MM/dd/yyyy") ?? "—")</strong>.
-                        Renews automatically on your saved card.
+                        Renews automatically on your saved card, charged up to 3 days before that date.
                     </p>
                 }
             </div>

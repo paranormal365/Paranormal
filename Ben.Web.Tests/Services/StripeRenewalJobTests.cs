@@ -165,6 +165,26 @@ public sealed class StripeRenewalJobTests
         Assert.Equal(1, sub.MemberCountAtPeriodStart);   // the live count, frozen anew
     }
 
+    /// <summary>Three days before the end, and not sooner (Ben, 12/26/2026).</summary>
+    [Theory]
+    [InlineData(70, 1)]
+    [InlineData(74, 0)]
+    public async Task A_card_is_first_tried_three_days_before_the_period_ends(int hoursLeft, int charges)
+    {
+        var factory = Db();
+        var end = DateTime.UtcNow.AddHours(hoursLeft);
+        await SeedDueAsync(factory, periodEnd: end);
+
+        var gateway = new FakeGateway();
+        await Job(factory, gateway).RunAsync(default);
+        await Job(factory, gateway).RunAsync(default);   // paid already: the next pass leaves it alone
+
+        Assert.Equal(charges, gateway.Charges.Count);
+        await using var db = await factory.CreateDbContextAsync();
+        var sub = await db.OrganizationSubscriptions.SingleAsync();
+        Assert.Equal(charges == 0 ? end : end.AddMonths(1), sub.CurrentPeriodEnd);
+    }
+
     [Fact]
     public async Task Not_due_cancelled_or_cardless_subscriptions_are_left_alone()
     {

@@ -70,6 +70,30 @@ public final class ActiveFieldSession {
     /// teaches people to ignore red warnings.
     public private(set) var audioNote: String?
 
+    /// Sound should be recording and is not: something else has the microphone, or it would not
+    /// start. The session keeps trying, and this stays true until sound is being recorded again.
+    public var isSoundPaused: Bool { soundOwed && recording == nil && isRecording }
+    private var soundOwed = false
+
+    /// Why readings, or sound, can't be written to the phone at the moment.
+    private var readingsProblem: String?
+    private var soundProblem: String?
+    /// How little room is left, once that is worth knowing.
+    public private(set) var spaceWarning: String?
+
+    /// What somebody recording has to know now, because without it they would lose something.
+    /// Each goes away by itself when it stops being true.
+    public var warnings: [String] {
+        var all: [String] = []
+        if isSoundPaused {
+            all.append("Sound isn't being recorded. Something else may be using the microphone. It starts again as soon as it can.")
+        }
+        if let soundProblem { all.append("The sound isn't being saved: \(soundProblem)") }
+        if let readingsProblem { all.append("The readings aren't being saved: \(readingsProblem)") }
+        if let spaceWarning { all.append(spaceWarning) }
+        return all
+    }
+
     public struct RecordingState: Sendable, Equatable {
         public var relativePath: String
         public var startedAt: Date
@@ -109,8 +133,14 @@ public final class ActiveFieldSession {
     private var pump: Task<Void, Never>?
     private var microphoneWatch: Task<Void, Never>?
 
-    /// True between the microphone being taken and handed back, when a clip had been running.
-    private var wasRecordingWhenInterrupted = false
+    private var upkeep: Task<Void, Never>?
+    private let freeBytes: @Sendable () -> Int64?
+
+    /// Whether somebody wants sound recorded. Starting takes a moment — iOS may be asking about
+    /// the microphone — and Stop can arrive during it.
+    private var soundWanted = false
+    private var isStartingSound = false
+    private var hasEnded = false
 
     /// True while a video clip holds the microphone on purpose, having been lent it.
     private var lentToTheClip = false
@@ -124,6 +154,7 @@ public final class ActiveFieldSession {
     public init(sessionId: UUID, startedAt: Date, engine: FieldSessionEngine,
                 sensors: SensorSuite, files: SessionFileStore,
                 policy: SamplingPolicy, channels: CaptureChannels,
+                freeBytes: (@Sendable () -> Int64?)? = nil,
                 now: @escaping @Sendable () -> Date = Date.init) {
         self.sessionId = sessionId
         self.startedAt = startedAt
@@ -132,6 +163,7 @@ public final class ActiveFieldSession {
         self.files = files
         self.policy = policy
         self.channels = channels
+        self.freeBytes = freeBytes ?? { files.freeBytes() }
         self.now = now
     }
 
@@ -155,11 +187,38 @@ public final class ActiveFieldSession {
                     if !self.markers.contains(where: { $0.id == marker.id }) {
                         self.markers.insert(marker, at: 0)
                     }
-                case .logged(let count): self.readingCount = count
+                case .logged(let count):
+                    self.readingCount = count
+                    if self.readingsProblem != nil { self.readingsProblem = nil }
+                case .notSaved(let why): self.readingsProblem = why
                 }
             }
         }
         watchTheMicrophone()
+        checkSpace()
+        upkeep = Task { [weak self] in
+            var beats = 0
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(5))
+                guard !Task.isCancelled, let self else { return }
+                beats += 1
+                await self.retrySoundIfPaused()
+                if beats.isMultiple(of: 6) { self.checkSpace() }
+            }
+        }
+    }
+
+    /// Sound that should be recording and is not is started again as soon as it can be. Nothing
+    /// used to try but the microphone's own word that it was back, which does not always come: a
+    /// call that ended with the phone locked could leave the rest of the night silent.
+    func retrySoundIfPaused() async {
+        guard isSoundPaused else { return }
+        await startRecording()
+    }
+
+    func checkSpace() {
+        let warning = RecordingSpace.warning(freeBytes: freeBytes(), video: channels.contains(.video))
+        if warning != spaceWarning { spaceWarning = warning }
     }
 
     /// Keeps the sound going across whatever takes the microphone — the camera, a call, another app.
@@ -176,7 +235,8 @@ public final class ActiveFieldSession {
                 guard let self else { return }
                 switch event {
                 case .interrupted: await self.recordingWasInterrupted()
-                case .resumed: await self.resumeRecordingIfItWasRunning()
+                case .resumed: await self.retrySoundIfPaused()
+                case .notSaving(let why): self.soundProblem = why
                 }
             }
         }
@@ -189,14 +249,8 @@ public final class ActiveFieldSession {
         // the invariant where somebody changing this would read it.
         guard !lentToTheClip else { return }
         guard recording != nil else { return }
-        wasRecordingWhenInterrupted = true
         await stopRecording(becauseInterrupted: true)
-    }
-
-    private func resumeRecordingIfItWasRunning() async {
-        guard wasRecordingWhenInterrupted, isRecording else { return }
-        wasRecordingWhenInterrupted = false
-        await startRecording()
+        soundOwed = true
     }
 
     /// Start, on the live screen. The clock begins, the log opens, and the audio recording —
@@ -210,6 +264,9 @@ public final class ActiveFieldSession {
     }
 
     public func end() async {
+        hasEnded = true
+        upkeep?.cancel()
+        upkeep = nil
         // The recording is closed FIRST: an m4a whose moov atom never got written is not a
         // short recording, it is an unplayable file.
         await stopRecording()
@@ -220,7 +277,6 @@ public final class ActiveFieldSession {
         // handing the microphone back a moment later — would start a new clip on a session nobody is in.
         microphoneWatch?.cancel()
         microphoneWatch = nil
-        wasRecordingWhenInterrupted = false
         // A clip that was still holding the microphone when the session ended does not get to
         // start a recording on it afterwards.
         lentToTheClip = false
@@ -253,6 +309,7 @@ public final class ActiveFieldSession {
         // The audio switch means "record sound", not "show me a meter" — so it starts and stops
         // the recording itself. Switching it off mid-session closes the file cleanly; anything
         // marked so far keeps pointing at it.
+        defer { checkSpace() }
         if channels.contains(.audio), !wasRecordingAudio, recording == nil, isRecording {
             await startRecording()
         } else if !channels.contains(.audio), wasRecordingAudio {
@@ -305,6 +362,8 @@ public final class ActiveFieldSession {
 
     /// The app is back on screen.
     public func appReturned() async {
+        await retrySoundIfPaused()
+        checkSpace()
         guard let since = awaySince else { return }
         awaySince = nil
         let back = now()
@@ -352,25 +411,47 @@ public final class ActiveFieldSession {
     public func startRecording() async {
         // Nothing starts while a video clip holds the microphone — it is recording the sound.
         guard !lentToTheClip else { return }
-        guard recording == nil, let recorder = sensors.recorder else { return }
-        recordingProblem = nil
-        microphoneRefused = false
+        guard recording == nil, !isStartingSound, !hasEnded, let recorder = sensors.recorder else { return }
+        soundWanted = true
+        isStartingSound = true
+        defer { isStartingSound = false }
+        var file: URL?
         do {
             let (relative, url) = try files.nextMediaPath(
                 for: sessionId, kind: .audio, fileExtension: "m4a")
+            file = url
             try await recorder.beginRecording(to: url)
+            recordingProblem = nil
+            microphoneRefused = false
+            soundProblem = nil
+            // Stopped while it was starting: there is nothing to keep.
+            guard soundWanted, !hasEnded else {
+                _ = await recorder.endRecording()
+                try? FileManager.default.removeItem(at: url)
+                return
+            }
+            if soundOwed { audioNote = "Sound is recording again." }
+            soundOwed = false
             let state = RecordingState(relativePath: relative, startedAt: now())
             recording = state
             await engine.setRecording(filename: relative, startedAt: state.startedAt)
         } catch {
             // Said out loud. A recording somebody believes is running and is not is the worst
             // outcome this feature has.
+            if let file { try? FileManager.default.removeItem(at: file) }
             recordingProblem = error.localizedDescription
             microphoneRefused = (error as? AudioRecordingError) == .microphoneRefused
+            // Tried again until it works. A refusal is changed in Settings, not by trying.
+            soundOwed = !microphoneRefused && soundWanted && !hasEnded
         }
     }
 
-    public func stopRecording() async { await stopRecording(becauseInterrupted: false) }
+    public func stopRecording() async {
+        soundWanted = false
+        soundOwed = false
+        soundProblem = nil
+        await stopRecording(becauseInterrupted: false)
+    }
 
     // MARK: - Lending the microphone to a video clip
 
@@ -441,7 +522,7 @@ public final class ActiveFieldSession {
             try? FileManager.default.removeItem(at: url)
             switch reason {
             case .taken:
-                audioNote = "The camera took the microphone before that clip had anything in it."
+                audioNote = "Something else (the camera, a call or another app) took the microphone before that recording had anything in it."
             case .lentToTheClip:
                 audioNote = "The video started before that recording had anything in it."
             case .asked:
@@ -454,7 +535,7 @@ public final class ActiveFieldSession {
         // camera started, and the next one begins when the microphone comes back.
         switch reason {
         case .taken:
-            audioNote = "The camera took the microphone, so that clip ends there."
+            audioNote = "Something else (the camera, a call or another app) took the microphone, so that recording ends there."
         case .lentToTheClip:
             // Not a warning at all: this is the sound carrying on somewhere else for a while.
             audioNote = "The video is recording the sound now. Your own recording starts again when it stops."

@@ -1,6 +1,7 @@
 import Foundation
 import os
 import AVFoundation
+import UIKit
 import BenKit
 
 /// Something else that wants to hear the microphone while the session has it — dictation.
@@ -68,6 +69,10 @@ final class LiveAudioCapture: AudioLevelSource, AudioRecording, MicrophoneTapSha
     /// True while a video clip has been lent the microphone, so nothing here fights it for one.
     private var lent = false
     private var listeners: [UUID: (AVAudioPCMBuffer) -> Void] = [:]
+    /// True while the microphone should be running and isn't: something took it, or it would not
+    /// start. Tried again every few seconds, and when the app comes back, until it runs.
+    private var down = false
+    private var lastRetryAt: Date?
     /// When the last buffer arrived, and when the engine was last started — the stall watch's clock.
     private var lastBufferAt: Date?
     private var engineStartedAt: Date?
@@ -77,6 +82,7 @@ final class LiveAudioCapture: AudioLevelSource, AudioRecording, MicrophoneTapSha
     private var interruptionObserver: NSObjectProtocol?
     private var routeObserver: NSObjectProtocol?
     private var configurationObserver: NSObjectProtocol?
+    private var returnObserver: NSObjectProtocol?
     private var stallWatch: Task<Void, Never>?
 
     private let eventFeed: AsyncStream<AudioRecordingEvent>
@@ -185,7 +191,10 @@ final class LiveAudioCapture: AudioLevelSource, AudioRecording, MicrophoneTapSha
             let format = engine.inputNode.outputFormat(forBus: 0)
             guard format.sampleRate > 0 else { throw AudioRecordingError.microphoneUnavailable }
 
-            let created = try SessionAudioWriter(url: url, inputFormat: format)
+            let sink = eventSink
+            let created = try SessionAudioWriter(url: url, inputFormat: format,
+                                                 safetyCopy: SessionFileStore.safetyCopy(for: url),
+                                                 onFailure: { sink.yield(.notSaving($0)) })
             adopt(created)
             watchForInterruptions()
         } catch let error as AudioRecordingError {
@@ -256,8 +265,16 @@ final class LiveAudioCapture: AudioLevelSource, AudioRecording, MicrophoneTapSha
         }
         if !engine.isRunning {
             engine.prepare()
-            try engine.start()
+            do {
+                try engine.start()
+            } catch {
+                // The tap goes too. Left on an engine that never started, it made everything here
+                // believe the microphone was running, and nothing tried it again.
+                removeTapIfAny()
+                throw error
+            }
         }
+        locked { down = false }
         watchTheEngine()
     }
 
@@ -319,6 +336,12 @@ final class LiveAudioCapture: AudioLevelSource, AudioRecording, MicrophoneTapSha
     }
 
     private func restartIfStalled() {
+        let retry = locked { () -> Bool in
+            guard down, wanted, !lent, Date().timeIntervalSince(lastRetryAt ?? .distantPast) >= 5 else { return false }
+            lastRetryAt = Date()
+            return true
+        }
+        if retry { microphoneReturned() }
         let stalled = locked { () -> Bool in
             guard tapInstalled, wanted, !lent else { return false }
             return RecordingClock.hasStalled(lastBufferAt: lastBufferAt ?? engineStartedAt, now: Date())
@@ -343,24 +366,27 @@ final class LiveAudioCapture: AudioLevelSource, AudioRecording, MicrophoneTapSha
             try configureSession()
             try startEngine()
         } catch {
-            // The stall watch tries again in a few seconds; throwing from here would take the app
-            // down, and the screen already shows the sound has stopped moving.
-            locked { engineStartedAt = Date() }
+            // The watch tries again in a few seconds; throwing from here would take the app down.
+            locked {
+                engineStartedAt = Date()
+                down = true
+            }
             Self.log.error("The microphone couldn't start again: \(error.localizedDescription, privacy: .public)")
         }
     }
 
     private func stopWatching() {
-        let (interruption, route, configuration, watch) = locked {
+        let (interruption, route, configuration, back, watch) = locked {
             defer {
+                returnObserver = nil
                 interruptionObserver = nil
                 routeObserver = nil
                 configurationObserver = nil
                 stallWatch = nil
             }
-            return (interruptionObserver, routeObserver, configurationObserver, stallWatch)
+            return (interruptionObserver, routeObserver, configurationObserver, returnObserver, stallWatch)
         }
-        for observer in [interruption, route, configuration].compactMap({ $0 }) {
+        for observer in [interruption, route, configuration, back].compactMap({ $0 }) {
             NotificationCenter.default.removeObserver(observer)
         }
         watch?.cancel()
@@ -399,9 +425,17 @@ final class LiveAudioCapture: AudioLevelSource, AudioRecording, MicrophoneTapSha
             // A route change while the engine is down is the camera giving the microphone back.
             self?.microphoneReturnedIfIdle()
         }
+        // Back on screen is when a microphone lost to a call can usually be had again.
+        let back = NotificationCenter.default.addObserver(
+            forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            guard let self, self.locked({ self.down }) else { return }
+            self.microphoneReturned()
+        }
         locked {
             interruptionObserver = interruption
             routeObserver = route
+            returnObserver = back
         }
     }
 
@@ -431,8 +465,9 @@ final class LiveAudioCapture: AudioLevelSource, AudioRecording, MicrophoneTapSha
             try configureSession()
             try startEngine()
         } catch {
-            // Same as a microphone coming back on its own: the next route change tries again,
-            // and throwing out of here would take the app down.
+            // Same as a microphone coming back on its own: the watch tries again, and throwing
+            // out of here would take the app down.
+            locked { down = true }
         }
     }
 
@@ -443,6 +478,10 @@ final class LiveAudioCapture: AudioLevelSource, AudioRecording, MicrophoneTapSha
         removeTapIfAny()
         engine.stop()
         engine.reset()
+        locked {
+            down = true
+            lastRetryAt = Date()
+        }
         eventSink.yield(.interrupted)
     }
 
@@ -460,8 +499,9 @@ final class LiveAudioCapture: AudioLevelSource, AudioRecording, MicrophoneTapSha
             try startEngine()
             eventSink.yield(.resumed)
         } catch {
-            // Nothing to do here but stay quiet: the next route change tries again, and the screen already says
-            // sound stopped. Throwing from a notification would take the app down, which is what we are fixing.
+            // The watch tries again in a few seconds, and the session says sound isn't being recorded until it
+            // works. Throwing from a notification would take the app down, which is what we are fixing.
+            locked { down = true }
         }
     }
 
@@ -489,6 +529,7 @@ final class LiveAudioCapture: AudioLevelSource, AudioRecording, MicrophoneTapSha
             meter = nil
             demand.reset()
             wanted = false
+            down = false
             listeners = [:]
         }
         stopWatching()

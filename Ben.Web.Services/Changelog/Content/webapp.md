@@ -34,6 +34,7 @@ day-by-day account of building it would say nothing to anyone using it now.
 ## 2.23.8 · 2026-12-26
 
 - When a plan's renewal payment doesn't go through, the billing page says how to pay right away or use a different card.
+- The billing page, the renewal reminders and the help say when your saved card is charged.
 
 ## 2.23.7 · 2026-12-17
 

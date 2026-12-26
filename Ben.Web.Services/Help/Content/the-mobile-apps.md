@@ -541,9 +541,13 @@ which goes straight to IsHaunted's page there. Turn it on and come back. The mic
 is checked before recording starts: without it, a recording would be silent, so the app won't start
 recording and tells you why.
 
-**The app closed mid-session.** The session survives. It's listed as *interrupted*, with everything
-recorded up to that moment intact. Its end time is marked as unknown, since there's no way to know
-exactly when it stopped.
+**The app closed mid-session.** The session survives. It's listed as *interrupted*, with its
+readings, marks, photos, video and sound up to that moment. The last few seconds of sound and video can be
+missing. Its end time is marked as unknown, since there's no way to know exactly when it stopped.
+
+**A warning at the top of the session.** It appears when sound isn't being recorded, when the phone is
+running out of space, or when something can't be saved. If a call or another app takes the microphone, sound
+starts again by itself as soon as it can, and the warning goes away.
 
 ### Sending a session to your group
 
@@ -572,7 +576,8 @@ A session doesn't need an investigation at all. Someone scouting a building, or 
 route, can keep it on their own account and attach it to an investigation later.
 
 Once everything is uploaded, the app offers to clear the recordings off the phone. It only offers
-when **every** file is confirmed on the server. Clearing removes the photos, video and audio but
+when **every** recording is on the server in full. If you sent some of them shorter or at a smaller size,
+it doesn't offer, because the full ones are only on your phone. Clearing removes the photos, video and audio but
 keeps the session, its readings and its marks — those are small, and losing the record of a night
 just to free up video space would be a poor trade. You can delete individual captures at any time if
 they're not worth keeping.

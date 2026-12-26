@@ -53,9 +53,10 @@ namespace Ben.Data.WebApi.Services.Billing.StripeIntegration;
 public sealed class StripeRenewalJob : IScheduledJob
 {
     /// <summary>How close to its end a period must be before its renewal is charged.</summary>
-    /// <remarks>A day: early enough that a transient decline gets retried before anything
-    /// lapses, late enough that a person cancelling mid-period was almost always heard.</remarks>
-    public static readonly TimeSpan RenewalWindow = TimeSpan.FromDays(1);
+    /// <remarks>Three days (Ben, 12/26/2026; it was one): a declined card gets about three tries before
+    /// anything ends. The new period still starts where the old one stops. Canceling after the charge is
+    /// too late for that period, so the notices, the billing page and the help all name these days.</remarks>
+    public static readonly TimeSpan RenewalWindow = TimeSpan.FromDays(3);
 
     /// <summary>How long after a Ghost Walk month runs out its renewal is still tried.</summary>
     /// <remarks>
