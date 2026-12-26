@@ -44,6 +44,11 @@ namespace Ben.Data.WebApi.Services.Billing.StripeIntegration;
 /// Stripe's cache and the request is treated as new. The date was duplicating an expiry Stripe
 /// already performs, while defeating the deduplication exactly at the boundary where it was the
 /// only thing standing between a failed fulfillment and a double charge.</para>
+///
+/// <para><b>The key alone was not enough</b> (audit, 12/23/2026). It lasts a day, and Stripe refuses it
+/// outright when anything about the charge has changed. So every renewal names its period
+/// (<c>RenewalOf</c>), and the gateway first looks for a payment Stripe already took for it. What that
+/// payment was for is what gets recorded.</para>
 /// </remarks>
 public sealed class StripeRenewalJob : IScheduledJob
 {
@@ -51,6 +56,14 @@ public sealed class StripeRenewalJob : IScheduledJob
     /// <remarks>A day: early enough that a transient decline gets retried before anything
     /// lapses, late enough that a person cancelling mid-period was almost always heard.</remarks>
     public static readonly TimeSpan RenewalWindow = TimeSpan.FromDays(1);
+
+    /// <summary>How long after a Ghost Walk month runs out its renewal is still tried.</summary>
+    /// <remarks>
+    /// The same two weeks a plan gets. Nothing lapses this subscription, so a declined card was tried for
+    /// good, and a card that worked again months later was charged for each month that had gone by, one a
+    /// day. After this the group subscribes again from its billing page, from that day.
+    /// </remarks>
+    public static readonly TimeSpan GhostWalkRetryLimit = SubscriptionLapseJob.RenewalGrace;
 
     private readonly IDbContextFactory<BenDataContext> _dbFactory;
     private readonly IStripeGateway _stripe;
@@ -142,12 +155,14 @@ public sealed class StripeRenewalJob : IScheduledJob
 
         // Not filtered on a saved card: a month whose route credits cover the whole bill is renewed
         // for nothing and needs no card. Whether a card is needed is asked once the bill is known.
+        var tooLate = now - GhostWalkRetryLimit;
         var dueGhostWalks = await db.GhostWalkSubscriptions.AsNoTracking()
             .Include(s => s.Organization)
             .Where(s => s.ProviderName == "Stripe"
                      && s.Status == SubscriptionStatus.Active
                      && !s.CancelAtPeriodEnd
                      && s.CurrentPeriodEnd != null
+                     && s.CurrentPeriodEnd > tooLate
                      && s.CurrentPeriodEnd <= now + RenewalWindow)
             .ToListAsync(ct);
 
@@ -183,8 +198,8 @@ public sealed class StripeRenewalJob : IScheduledJob
         CancellationToken ct)
     {
         var routes = Math.Max(1, walk.Quantity);
-        var pending = (await Services.Tours.GhostWalkRoutes.UnsettledAsync(db, walk.Id, now, ct))
-            .Sum(c => c.ProratedAmount);
+        var changes = await Services.Tours.GhostWalkRoutes.UnsettledAsync(db, walk.Id, now, ct);
+        var pending = changes.Sum(c => c.ProratedAmount);
         var bill = Math.Round(price * routes + pending, 2, MidpointRounding.AwayFromZero);
         var payable = Math.Max(0m, bill);
         var carry = Math.Min(0m, bill);
@@ -204,9 +219,12 @@ public sealed class StripeRenewalJob : IScheduledJob
             [StripeFulfillmentService.CheckoutFacts.Keys.PeriodStart] = periodStart.ToString("O"),
             [StripeFulfillmentService.CheckoutFacts.Keys.GhostWalkRoutes] = routes.ToString(inv),
             [StripeFulfillmentService.CheckoutFacts.Keys.GhostWalkUnit] = price.ToString(inv),
-            [StripeFulfillmentService.CheckoutFacts.Keys.GhostWalkSettleBefore] = now.ToString("O"),
             [StripeFulfillmentService.CheckoutFacts.Keys.GhostWalkCarry] = carry.ToString(inv),
         };
+        // Up to the last change on this bill, not up to now: the time of the attempt made every retry a
+        // different request, which Stripe refuses under the same key (audit, 12/23/2026).
+        if (changes.Count > 0)
+            metadata[StripeFulfillmentService.CheckoutFacts.Keys.GhostWalkSettleBefore] = changes[^1].ChangedUtc.ToString("O");
 
         if (payable == 0m)
         {
@@ -229,7 +247,8 @@ public sealed class StripeRenewalJob : IScheduledJob
             payable + tax,
             $"IsHaunted Ghost Walk Tour subscription renewal — {walk.Organization.Name}, {routes} tour {(routes == 1 ? "route" : "routes")}",
             metadata,
-            IdempotencyKey: $"ghostwalk-{walk.Id:N}-{periodStart:yyyyMMdd}"), ct);
+            IdempotencyKey: $"ghostwalk-{walk.Id:N}-{periodStart:yyyyMMdd}",
+            RenewalOf: Period(metadata, StripeFulfillmentService.CheckoutFacts.Keys.GhostWalk)), ct);
 
         if (!outcome.Succeeded)
         {
@@ -241,8 +260,16 @@ public sealed class StripeRenewalJob : IScheduledJob
 
         await _fulfillment.FulfillAsync(new StripeCompletedCheckout(
             outcome.PaymentIntentRef, outcome.PaymentIntentRef,
-            walk.ProviderCustomerRef, walk.ProviderPaymentMethodRef, metadata), ct);
+            walk.ProviderCustomerRef, walk.ProviderPaymentMethodRef, outcome.PaidFor ?? metadata), ct);
     }
+
+    /// <summary>The two facts that name one renewal: who it is for, and the period it opens.</summary>
+    private static Dictionary<string, string> Period(IReadOnlyDictionary<string, string> metadata, string who) => new()
+    {
+        [who] = metadata[who],
+        [StripeFulfillmentService.CheckoutFacts.Keys.PeriodStart] =
+            metadata[StripeFulfillmentService.CheckoutFacts.Keys.PeriodStart],
+    };
 
     private async Task RenewSeatAsync(
         BenDataContext db, Ben.Data.Source.Entities.MemberSeatSubscription seat,
@@ -294,22 +321,24 @@ public sealed class StripeRenewalJob : IScheduledJob
         var (_, taxRate) = await TaxResolver.ForOrganizationAsync(db, seat.OrganizationId, ct);
         var tax = TaxResolver.TaxOn(seat.PriceAtStart, taxRate);
         var periodStart = seat.CurrentPeriodEnd!.Value;
+        var metadata = new Dictionary<string, string>
+        {
+            [StripeFulfillmentService.CheckoutFacts.Keys.Seat] = seat.Id.ToString(),
+            [StripeFulfillmentService.CheckoutFacts.Keys.PeriodStart] = periodStart.ToString("O"),
+        };
 
         var outcome = await _stripe.ChargeSavedCardAsync(new StripeRenewalCharge(
             seat.ProviderCustomerRef!, seat.ProviderPaymentMethodRef!,
             seat.PriceAtStart + tax,
             $"IsHaunted member seat renewal — {seat.Organization.Name}",
-            new Dictionary<string, string>
-            {
-                [StripeFulfillmentService.CheckoutFacts.Keys.Seat] = seat.Id.ToString(),
-                [StripeFulfillmentService.CheckoutFacts.Keys.PeriodStart] = periodStart.ToString("O"),
-            },
+            metadata,
             // Stable for this seat and this period, exactly as the organization path above
             // (2026-09-17 audit). This one kept the current date after that fix, so the hole the
             // class remarks describe was still open here: a charge that succeeds while fulfilment
             // fails leaves CurrentPeriodEnd unadvanced, the seat stays eligible, and at midnight
             // UTC the key changes and Stripe takes a second, genuinely distinct payment.
-            IdempotencyKey: $"seat-{seat.Id:N}-{periodStart:yyyyMMdd}"), ct);
+            IdempotencyKey: $"seat-{seat.Id:N}-{periodStart:yyyyMMdd}",
+            RenewalOf: Period(metadata, StripeFulfillmentService.CheckoutFacts.Keys.Seat)), ct);
 
         if (!outcome.Succeeded)
         {
@@ -322,11 +351,7 @@ public sealed class StripeRenewalJob : IScheduledJob
         await _fulfillment.FulfillAsync(new StripeCompletedCheckout(
             outcome.PaymentIntentRef, outcome.PaymentIntentRef,
             seat.ProviderCustomerRef, seat.ProviderPaymentMethodRef,
-            new Dictionary<string, string>
-            {
-                [StripeFulfillmentService.CheckoutFacts.Keys.Seat] = seat.Id.ToString(),
-                [StripeFulfillmentService.CheckoutFacts.Keys.PeriodStart] = periodStart.ToString("O"),
-            }), ct);
+            outcome.PaidFor ?? metadata), ct);
     }
 
     /// <summary>
@@ -451,14 +476,16 @@ public sealed class StripeRenewalJob : IScheduledJob
             return;
         }
 
+        var metadata = facts.ToMetadata();
         var outcome = await _stripe.ChargeSavedCardAsync(new StripeRenewalCharge(
             sub.ProviderCustomerRef, sub.ProviderPaymentMethodRef,
             payable + tax,
             $"IsHaunted renewal — {tier.Name}, {BillableUnits.Describe(priced)}",
-            facts.ToMetadata(),
+            metadata,
             // Stable for this subscription and this period — see the class remarks. Adding the
             // current date here is what allowed a second charge across a midnight boundary.
-            IdempotencyKey: $"renew-{sub.Id:N}-{periodStart:yyyyMMdd}"), ct);
+            IdempotencyKey: $"renew-{sub.Id:N}-{periodStart:yyyyMMdd}",
+            RenewalOf: Period(metadata, StripeFulfillmentService.CheckoutFacts.Keys.Organization)), ct);
 
         if (!outcome.Succeeded)
         {
@@ -474,6 +501,6 @@ public sealed class StripeRenewalJob : IScheduledJob
         await _fulfillment.FulfillAsync(new StripeCompletedCheckout(
             outcome.PaymentIntentRef, outcome.PaymentIntentRef,
             sub.ProviderCustomerRef, sub.ProviderPaymentMethodRef,
-            facts.ToMetadata()), ct);
+            outcome.PaidFor ?? metadata), ct);
     }
 }

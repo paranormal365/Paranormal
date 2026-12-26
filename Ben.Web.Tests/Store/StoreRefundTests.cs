@@ -337,4 +337,40 @@ public sealed class StoreRefundTests : IAsyncLifetime
         Assert.Equal(("tax_txn_late", 1000L), (reversed.TransactionId, reversed.FlatAmountCents));
         Assert.NotNull(Assert.Single((await ReadAsync(p)).Refunds).StripeTaxReversalId);
     }
+
+    // ── Audit, 12/23/2026 ────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task A_failed_refund_whose_item_was_refunded_another_way_is_not_tried_again()
+    {
+        var p = await PaidAsync();
+        _stripe.RefundRefusal = "Your card's issuer declined";
+        var failed = await Refunds.RefundAsync(p.OrderId, Items(p, 1), _admin.Id);
+        _stripe.RefundRefusal = null;
+        await Refunds.RefundAsync(p.OrderId, Items(p, 2), _admin.Id);   // both units; $5 shipping is still refundable
+        var sent = _stripe.Refunds.Count;
+
+        var retry = await Refunds.RetryAsync(failed.RefundId!.Value, _admin.Id);
+
+        var (order, refunds, _, _) = await ReadAsync(p);
+        Assert.Equal(StoreRefundOutcomeKind.Refused, retry.Kind);
+        Assert.Equal(sent, _stripe.Refunds.Count);
+        Assert.Equal(2, order.Items.Single().QuantityRefunded);
+        Assert.Contains(refunds, r => r.Id == failed.RefundId && r.Status == StoreRefundStatus.Failed);
+    }
+
+    [Fact]
+    public async Task A_failed_refund_of_an_item_still_unrefunded_can_be_tried_again()
+    {
+        var p = await PaidAsync();
+        _stripe.RefundRefusal = "Your card's issuer declined";
+        var failed = await Refunds.RefundAsync(p.OrderId, Items(p, 1), _admin.Id);
+        _stripe.RefundRefusal = null;
+        await Refunds.RefundAsync(p.OrderId, Items(p, 1), _admin.Id);
+
+        var retry = await Refunds.RetryAsync(failed.RefundId!.Value, _admin.Id);
+
+        Assert.Equal(StoreRefundOutcomeKind.Completed, retry.Kind);
+        Assert.Equal(2, (await ReadAsync(p)).Order.Items.Single().QuantityRefunded);
+    }
 }

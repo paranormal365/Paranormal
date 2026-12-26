@@ -282,4 +282,37 @@ public sealed class StripeRenewalJobTests
 
         Assert.Equal(29m, Assert.Single(gateway.Charges).Total);
     }
+
+    // ── Audit, 12/23/2026 ────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task A_second_checkout_paid_while_the_first_stands_adds_its_month_to_the_end()
+    {
+        // Two tabs, both paid. Counted from today, the second month would have replaced the first.
+        var factory = Db();
+        var paidThrough = DateTime.UtcNow.AddDays(20);
+        var seed = await SeedDueAsync(factory, periodEnd: paidThrough);
+        var facts = new StripeFulfillmentService.CheckoutFacts(
+            seed.OrgId, seed.TierId, BillingInterval.Monthly, 2, 29m, 0m, 0m, seed.UserId, null, 29m, 0m);
+
+        await new StripeFulfillmentService(factory, NullLogger<StripeFulfillmentService>.Instance)
+            .FulfillAsync(new StripeCompletedCheckout("cs_2", "pi_2", "cus_fake", "pm_fake", facts.ToMetadata()));
+
+        await using var after = await factory.CreateDbContextAsync();
+        Assert.Equal(paidThrough.AddMonths(1), (await after.OrganizationSubscriptions.SingleAsync()).CurrentPeriodEnd);
+    }
+
+    [Fact]
+    public void Renewals_run_before_lapses()
+    {
+        // The scheduler runs jobs in the order they are registered.
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Ben.Data.WebApi", "Program.cs"))) dir = dir.Parent;
+        var program = File.ReadAllText(Path.Combine(dir!.FullName, "Ben.Data.WebApi", "Program.cs"));
+
+        var renew = program.IndexOf("StripeIntegration.StripeRenewalJob>()", StringComparison.Ordinal);
+        var lapse = program.IndexOf("Scheduling.SubscriptionLapseJob>()", StringComparison.Ordinal);
+
+        Assert.True(renew > 0 && lapse > renew, "StripeRenewalJob has to be registered before SubscriptionLapseJob.");
+    }
 }
